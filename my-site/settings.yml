@@ -140,7 +140,10 @@ text-size: 15
 #   line:       the thin lines between columns and cards
 #   accent:     links, the active menu item and the selected residue
 # The protein takes its colours from these too.
-# Start-up theme. Allowed: system (follow the visitor's device), light, dark.
+# If a colour is hard to read on its background, the build report warns you.
+
+# Which theme visitors see first.
+# Allowed: system (follow the visitor's device), light, dark.
 theme: system
 
 colours-light:

@@ -1,0 +1,183 @@
+# ======================================================================
+#  WORDING: EVERY BUTTON LABEL AND MESSAGE ON THE SITE
+#
+#  How this file works:
+#   - The labels are in groups. A group name sits at the start of a
+#     line; the labels that belong to it are indented by two spaces.
+#   - Change only the words to the RIGHT of the colon. The names on the
+#     left tell the site where each label goes, so leave those alone.
+#   - Words in curly brackets, like {protein}, are filled in by the
+#     site. Keep them (brackets included) and move them where you like.
+#   - Some labels have double quotes around them. Keep those quotes.
+#     A label needs quotes when it starts with { or " or contains a
+#     colon followed by a space.
+#   - Lines that start with # are notes for you. The site ignores them.
+#   - If a label is missing or misspelt, the site uses its built-in
+#     wording for it and the build report tells you.
+# ======================================================================
+
+
+# The row of small buttons above the menu column.
+toolbar:
+  hide-sidebars: Hide sidebars
+  show-sidebars: Show sidebars
+  expand-all: Expand all
+  collapse-all: Collapse all
+  filter-menu: Filter menu
+  clear-filter: Clear filter
+  search: Search
+  search-hint: Search the site or run a command
+
+
+# The menu column.
+# {query} is what the visitor typed into the filter box.
+menu:
+  label: Site menu
+  nothing-found: Nothing in the menu matches "{query}".
+  about-this-simulation: About this simulation
+
+
+# The content column: the cards, and the page that opens from a card.
+# {query} is what the visitor typed. {count} is a number.
+content:
+  label: Content
+  all-categories: All
+  featured: Featured
+  recent: Recent
+  sort-label: Sort
+  sort-newest: Newest first
+  sort-oldest: Oldest first
+  sort-a-z: A to Z
+  search-placeholder: Search projects and papers
+  nothing-found: Nothing matches "{query}".
+  clear-search: Clear search
+  count-one: "{count} item"
+  count-many: "{count} items"
+  back: Back
+  role: Role
+  authors: Authors
+  venue: Published in
+  links: Links
+  show-structure: Show structure
+  download-cv: Download CV
+  placeholder-image-alt: No picture yet
+  resize: Drag to change the width of this column
+  page-not-found: Page not found
+  page-not-found-text: There is nothing at this address. It may have been moved or renamed.
+  go-home: Go to the start page
+
+
+# The names of the kinds of item. "-one" is used for a single item,
+# "-many" for several.
+types:
+  project-one: Project
+  project-many: Projects
+  igem-one: iGEM project
+  igem-many: iGEM projects
+  publication-one: Publication
+  publication-many: Publications
+  talk-one: Talk
+  talk-many: Talks
+  award-one: Award
+  award-many: Awards
+
+
+# The light / dark switch.
+theme:
+  label: Colour theme
+  light: Light
+  dark: Dark
+  system: Same as device
+
+
+# The search box that opens with Ctrl+K (Cmd+K on a Mac).
+# {protein} becomes the name of a protein, {query} what was typed.
+palette:
+  title: Search and commands
+  placeholder: Type to search, or pick a command
+  group-pages: Pages
+  group-items: Projects and papers
+  group-proteins: Proteins
+  group-actions: Actions
+  fold-protein: Fold {protein}
+  view-protein: View {protein} in the molecule viewer
+  open-cv: Open CV
+  light-theme: Light theme
+  dark-theme: Dark theme
+  system-theme: Same theme as device
+  hide-sidebars: Hide sidebars
+  show-sidebars: Show sidebars
+  no-results: Nothing matches "{query}".
+  close: Close
+
+
+# Phones and other narrow screens.
+mobile:
+  get-started: Get started
+  open-menu: Menu
+  close: Close
+  sheet-label: Menu and content
+
+
+# Words for visitors who use a keyboard or a screen reader. Most people
+# never see these, but they matter: keep them clear and factual.
+# {protein} becomes the name of the protein on screen.
+accessibility:
+  skip-to-content: Skip to content
+  protein-region: Protein
+  canvas-description: A three-dimensional model of the protein {protein}, drawn as a chain of beads, one per residue. It folds and unfolds as the simulation runs.
+  no-webgl: This browser cannot show the moving 3D model, so this is a still picture of {protein} in its folded shape.
+  loading-protein: Loading the protein
+  external-link: opens in a new tab
+
+
+# View mode: the molecule viewer. {id} becomes the PDB id that was typed.
+# The four lines that start with "error-" are shown when loading fails.
+viewer:
+  title: Molecule viewer
+  pdb-id-label: PDB id
+  pdb-id-placeholder: for example 1UBQ
+  load: Load
+  loading: Loading {id}
+  representation: Drawing style
+  cartoon: Cartoon
+  ball-and-stick: Ball and stick
+  spacefill: Spacefill
+  surface: Surface
+  colouring: Colouring
+  colour-by-chain: By chain
+  colour-by-secondary-structure: By secondary structure
+  colour-by-residue: By residue type
+  colour-by-element: By element
+  colour-rainbow: Rainbow, start to end
+  spin: Spin
+  reset: Reset view
+  screenshot: Save picture
+  fold-this-one: Fold this one
+  error-invalid-id: I can't use {id} as a PDB id. A PDB id has 4 characters, for example 1UBQ.
+  error-not-found: The Protein Data Bank has no entry called {id}. Check the id and try again.
+  error-network: I could not reach the Protein Data Bank. Check the internet connection and try again.
+  error-too-large: The structure {id} is too large to show here. Try a smaller one.
+
+
+# How dates are written on the site. {day}, {month} and {year} are filled
+# in. For "October 25, 2025" write "{month} {day}, {year}".
+dates:
+  day-month-year: "{day} {month} {year}"
+  month-year: "{month} {year}"
+
+
+# The names of the months, used in dates.
+months:
+  january: January
+  february: February
+  march: March
+  april: April
+  may: May
+  june: June
+  july: July
+  august: August
+  september: September
+  october: October
+  november: November
+  december: December
