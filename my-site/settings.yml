@@ -1,0 +1,172 @@
+# ======================================================================
+#  SETTINGS FOR YOUR SITE
+#
+#  How this file works:
+#   - Each setting is a name, a colon, a space, then the value.
+#   - Lines that start with # are notes for you. The site ignores them.
+#   - Keep the spaces at the start of a line exactly as they are.
+#     (Spaces, never the Tab key.)
+#   - Write TODO for anything you don't have yet. Anything that still
+#     says TODO is left off the public site, so it never blocks you.
+#   - If you break something, the site keeps showing the last version
+#     that worked, and the build report tells you what to fix.
+# ======================================================================
+
+
+# ---------------------------- WHO YOU ARE -----------------------------
+
+# Your name. Shown at the top of the menu column, in the browser tab
+# and in search engines.
+name: Farrel Alfaza Marsetyo
+
+# One short line under your name.
+tagline: Medical student and synthetic biology researcher
+
+# Two or three sentences about you, shown under your name.
+# The > sign means "this text continues over several lines". Keep the
+# lines below it indented by two spaces.
+bio: >
+  I'm a medical student at Universitas Gadjah Mada in Indonesia, now in
+  the clinical phase of the MD programme. My research is in synthetic and
+  molecular biology: genomics, structural biology and neuromuscular
+  genetics. With iGEM UGM I won Gold Medals in 2023 and 2025, and I was
+  the team's Wet Lab Leader.
+
+# Where you study or work. Used in search-engine information.
+affiliation: Universitas Gadjah Mada
+
+# A photo of you. Put the file in the images folder and write its name
+# here, for example: farrel.jpg
+photo: TODO
+
+# The web address of the finished site, for example
+# https://yourname.github.io  It is used for sharing previews and search
+# engines. The site still works while this says TODO.
+site-address: TODO
+
+
+# ------------------------------- LINKS --------------------------------
+
+# Links shown under your bio and on the Contact page, in this order.
+# Left of the colon: the word people see. Right: the address.
+# For email, just write the address (you@example.com).
+# Delete a line to remove that link. Add a line to add one.
+links:
+  Email: TODO
+  GitHub: TODO
+  Google Scholar: TODO
+  LinkedIn: TODO
+  ORCID: TODO
+
+
+# -------------------------------- MENU --------------------------------
+
+# The sections in the menu, top to bottom. To reorder, move a whole
+# block (the three lines that belong together) up or down.
+#   section: which part of the site this is. Don't change these words.
+#            Allowed: home, research, publications, igem,
+#            talks-and-awards, about, contact
+#   name:    the word shown in the menu. Change it to anything.
+#   show:    yes or no. "no" hides the section without deleting anything.
+# A section with nothing finished in it yet hides itself automatically.
+menu:
+  - section: home
+    name: Home
+    show: yes
+  - section: research
+    name: Research
+    show: yes
+  - section: publications
+    name: Publications
+    show: yes
+  - section: igem
+    name: iGEM
+    show: yes
+  - section: talks-and-awards
+    name: Talks & awards
+    show: yes
+  - section: about
+    name: About
+    show: yes
+  - section: contact
+    name: Contact
+    show: yes
+
+
+# --------------------------- FEATURED CARDS ---------------------------
+
+# The big cards at the top of the content column, in this order.
+# Write the folder and file name of each item.
+# Leave the list empty (featured: []) to feature every item that has
+# "featured: yes" in its own file, newest first.
+featured:
+  - projects/igem-2025.md
+  - projects/igem-2023.md
+
+# How many featured cards to show at most. Allowed: 0 to 4.
+featured-count: 2
+
+
+# ------------------------------- LAYOUT -------------------------------
+
+# Which side the menu column sits on. Allowed: left, right.
+# The content column takes the other side. The protein stays in the middle.
+menu-side: left
+
+# Width of the menu column in pixels. Allowed: 220 to 420.
+menu-width: 300
+
+# Starting width of the content column in pixels. Allowed: 280 to 600.
+# Visitors can drag its edge to resize it.
+content-width: 330
+
+
+# ----------------------------- TEXT STYLE -----------------------------
+
+# The typeface. Allowed: commit-mono, ibm-plex-mono, jetbrains-mono
+font: commit-mono
+
+# Size of normal text in pixels. Allowed: 14 to 18.
+text-size: 15
+
+
+# ------------------------------ COLOURS -------------------------------
+
+# Colours are six-digit hex codes. Always keep the quotes around them.
+# Pick colours at https://htmlcolorcodes.com/color-picker/
+#   background: the page
+#   text:       normal writing
+#   muted:      dates, counts and other small grey details
+#   line:       the thin lines between columns and cards
+#   accent:     links, the active menu item and the selected residue
+# The protein takes its colours from these too.
+# Start-up theme. Allowed: system (follow the visitor's device), light, dark.
+theme: system
+
+colours-light:
+  background: "#ffffff"
+  text: "#16181d"
+  muted: "#6a6f7a"
+  line: "#e3e5e8"
+  accent: "#0b6e69"
+
+colours-dark:
+  background: "#101214"
+  text: "#e8eaed"
+  muted: "#9198a1"
+  line: "#2a2e33"
+  accent: "#4fd1c5"
+
+
+# ------------------------------ PROTEIN -------------------------------
+
+# Which protein folds when the site opens.
+# Allowed: trp-cage, villin, protein-g, ubiquitin
+protein: villin
+
+# Starting position of the heat slider, from 0 (cold, stays folded)
+# to 100 (hot, falls apart). Allowed: 0 to 100.
+heat: 15
+
+# Show the "Fold it yourself" challenge button. Allowed: yes, no.
+challenge: yes
