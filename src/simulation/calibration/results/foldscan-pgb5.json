@@ -1,0 +1,44 @@
+{
+ "dt": 0.02,
+ "budget": 2000000,
+ "nSeeds": 120,
+ "summary": [
+  {
+   "id": "1PGB",
+   "friction": 0.1,
+   "temperature": 0.85,
+   "success": 120,
+   "runs": 120,
+   "median": 75125,
+   "p90": 166025,
+   "max": 455500,
+   "qAfter": 0.8832672991071429,
+   "native": 116,
+   "notNative": [
+    0.93,
+    0.94,
+    0.92,
+    0.93
+   ],
+   "qEndFailed": [],
+   "recoveries": 0
+  },
+  {
+   "id": "1PGB",
+   "friction": 0.1,
+   "temperature": 0.9,
+   "success": 120,
+   "runs": 120,
+   "median": 98500,
+   "p90": 280575.0000000002,
+   "max": 741000,
+   "qAfter": 0.8548223586309517,
+   "native": 119,
+   "notNative": [
+    0.93
+   ],
+   "qEndFailed": [],
+   "recoveries": 0
+  }
+ ]
+}

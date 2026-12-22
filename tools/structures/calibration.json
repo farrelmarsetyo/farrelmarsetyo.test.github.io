@@ -1,0 +1,6 @@
+{
+  "1L2Y": { "dt": 0.02, "friction": 0.1, "tNative": 0.3, "tFold": 0.45, "tMelt": 0.84, "tUnfold": 1.4, "foldSteps": 5800 },
+  "1YRF": { "dt": 0.02, "friction": 0.1, "tNative": 0.4, "tFold": 0.7, "tMelt": 0.93, "tUnfold": 1.5, "foldSteps": 12000 },
+  "1PGB": { "dt": 0.02, "friction": 0.1, "tNative": 0.5, "tFold": 0.85, "tMelt": 0.985, "tUnfold": 1.5, "foldSteps": 78000 },
+  "1UBQ": { "dt": 0.02, "friction": 0.1, "tNative": 0.5, "tFold": 0.85, "tMelt": 1.0, "tUnfold": 1.5, "foldSteps": 88000 }
+}

@@ -65,6 +65,14 @@ export interface Calibration {
   tMelt: number;
   /** Temperature that reliably unfolds the protein fast (top of the heat slider). */
   tUnfold: number;
+  /**
+   * Median number of integration steps the fold schedule (worker/schedule.ts)
+   * takes from an extended chain to the cooling that passes its check.
+   * Measured for the bundled proteins, estimated for others. Used to choose a
+   * comfortable playback speed, the length of the schedule's warm-up, and the
+   * step budget of the fold tests.
+   */
+  foldSteps?: number;
 }
 
 /** A Cα structure-based (Gō) model of one protein chain. */

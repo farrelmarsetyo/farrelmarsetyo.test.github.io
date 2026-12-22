@@ -1,0 +1,99 @@
+{
+ "dt": 0.02,
+ "budget": 2000000,
+ "nSeeds": 120,
+ "summary": [
+  {
+   "id": "1UBQ",
+   "friction": 0.1,
+   "temperature": 0.7,
+   "success": 120,
+   "runs": 120,
+   "median": 54250,
+   "p90": 123300,
+   "max": 620500,
+   "qAfter": 0.9361641771488471,
+   "native": 106,
+   "notNative": [
+    0.88,
+    0.88,
+    0.88,
+    0.88,
+    0.88,
+    0.88,
+    0.88,
+    0.88,
+    0.94,
+    0.88,
+    0.87,
+    0.88,
+    0.94,
+    0.88
+   ],
+   "qEndFailed": [],
+   "recoveries": 0
+  },
+  {
+   "id": "1UBQ",
+   "friction": 0.1,
+   "temperature": 0.8,
+   "success": 120,
+   "runs": 120,
+   "median": 65875,
+   "p90": 130225.00000000006,
+   "max": 365000,
+   "qAfter": 0.9154350104821805,
+   "native": 114,
+   "notNative": [
+    0.94,
+    0.87,
+    0.94,
+    0.94,
+    0.95,
+    0.92
+   ],
+   "qEndFailed": [],
+   "recoveries": 0
+  },
+  {
+   "id": "1UBQ",
+   "friction": 0.1,
+   "temperature": 0.85,
+   "success": 120,
+   "runs": 120,
+   "median": 80625,
+   "p90": 144300.00000000006,
+   "max": 231750,
+   "qAfter": 0.8945499213836474,
+   "native": 115,
+   "notNative": [
+    0.93,
+    0.88,
+    0.94,
+    0.94,
+    0.92
+   ],
+   "qEndFailed": [],
+   "recoveries": 0
+  },
+  {
+   "id": "1UBQ",
+   "friction": 0.1,
+   "temperature": 0.9,
+   "success": 120,
+   "runs": 120,
+   "median": 120250,
+   "p90": 264750.0000000001,
+   "max": 517250,
+   "qAfter": 0.8726644392033542,
+   "native": 117,
+   "notNative": [
+    0.88,
+    0.88,
+    0.87
+   ],
+   "qEndFailed": [],
+   "recoveries": 0
+  }
+ ]
+}

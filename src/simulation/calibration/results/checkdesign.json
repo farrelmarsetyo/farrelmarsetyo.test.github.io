@@ -1,0 +1,347 @@
+{
+ "nSeeds": 120,
+ "summary": {
+  "1L2Y": {
+   "tNative": 0.3,
+   "tFold": 0.45,
+   "native": {
+    "blocks": 1200,
+    "lowestBlockQ": 0.9662499999999999,
+    "medianBlockQ": 0.9887500000000002,
+    "blocksBelowConfirmQ": 0,
+    "medianBlockRmsd": 0.6753299177308675,
+    "highestBlockRmsd": 1.0143715327754053
+   },
+   "left": {
+    "runs": 120,
+    "nativeLater": 120,
+    "notNativeLater": [],
+    "nativeLaterButFirstBlockFails": 0,
+    "notNativeLaterButFirstBlockPasses": 0,
+    "lowestFirstBlockAmongNative": 0.9612499999999999,
+    "highestFirstBlockAmongNotNative": null
+   },
+   "warmAtTFold": {
+    "chains": 0,
+    "escapedWithinBudget": 0,
+    "escapeSteps": []
+   },
+   "melt": [
+    {
+     "hold": 0,
+     "runs": 0,
+     "notNative": 0,
+     "medianMeltSteps": null
+    },
+    {
+     "hold": 10000,
+     "runs": 0,
+     "notNative": 0,
+     "medianMeltSteps": null
+    },
+    {
+     "hold": 20000,
+     "runs": 0,
+     "notNative": 0,
+     "medianMeltSteps": null
+    }
+   ]
+  },
+  "1YRF": {
+   "tNative": 0.4,
+   "tFold": 0.7,
+   "native": {
+    "blocks": 1200,
+    "lowestBlockQ": 0.9677884615384617,
+    "medianBlockQ": 0.9865384615384614,
+    "blocksBelowConfirmQ": 0,
+    "medianBlockRmsd": 0.8577652903832265,
+    "highestBlockRmsd": 1.2547467758345874
+   },
+   "left": {
+    "runs": 120,
+    "nativeLater": 120,
+    "notNativeLater": [],
+    "nativeLaterButFirstBlockFails": 5,
+    "notNativeLaterButFirstBlockPasses": 0,
+    "lowestFirstBlockAmongNative": 0.8067307692307694,
+    "highestFirstBlockAmongNotNative": null
+   },
+   "warmAtTFold": {
+    "chains": 0,
+    "escapedWithinBudget": 0,
+    "escapeSteps": []
+   },
+   "melt": [
+    {
+     "hold": 0,
+     "runs": 0,
+     "notNative": 0,
+     "medianMeltSteps": null
+    },
+    {
+     "hold": 10000,
+     "runs": 0,
+     "notNative": 0,
+     "medianMeltSteps": null
+    },
+    {
+     "hold": 20000,
+     "runs": 0,
+     "notNative": 0,
+     "medianMeltSteps": null
+    }
+   ]
+  },
+  "1PGB": {
+   "tNative": 0.5,
+   "tFold": 0.85,
+   "native": {
+    "blocks": 1200,
+    "lowestBlockQ": 0.9743303571428571,
+    "medianBlockQ": 0.9868303571428569,
+    "blocksBelowConfirmQ": 0,
+    "medianBlockRmsd": 0.7990253074433691,
+    "highestBlockRmsd": 0.9735516530270617
+   },
+   "left": {
+    "runs": 120,
+    "nativeLater": 103,
+    "notNativeLater": [
+     {
+      "seed": 4,
+      "firstQ": 0.925,
+      "lateQ": 0.931,
+      "lateRmsd": 1.73
+     },
+     {
+      "seed": 9,
+      "firstQ": 0.926,
+      "lateQ": 0.928,
+      "lateRmsd": 1.7
+     },
+     {
+      "seed": 10,
+      "firstQ": 0.923,
+      "lateQ": 0.931,
+      "lateRmsd": 1.71
+     },
+     {
+      "seed": 15,
+      "firstQ": 0.933,
+      "lateQ": 0.927,
+      "lateRmsd": 1.74
+     },
+     {
+      "seed": 30,
+      "firstQ": 0.923,
+      "lateQ": 0.927,
+      "lateRmsd": 1.74
+     },
+     {
+      "seed": 32,
+      "firstQ": 0.927,
+      "lateQ": 0.927,
+      "lateRmsd": 1.74
+     },
+     {
+      "seed": 34,
+      "firstQ": 0.915,
+      "lateQ": 0.924,
+      "lateRmsd": 1.78
+     },
+     {
+      "seed": 46,
+      "firstQ": 0.918,
+      "lateQ": 0.931,
+      "lateRmsd": 1.72
+     },
+     {
+      "seed": 51,
+      "firstQ": 0.929,
+      "lateQ": 0.931,
+      "lateRmsd": 1.71
+     },
+     {
+      "seed": 64,
+      "firstQ": 0.931,
+      "lateQ": 0.928,
+      "lateRmsd": 1.74
+     },
+     {
+      "seed": 73,
+      "firstQ": 0.93,
+      "lateQ": 0.922,
+      "lateRmsd": 1.75
+     },
+     {
+      "seed": 80,
+      "firstQ": 0.924,
+      "lateQ": 0.921,
+      "lateRmsd": 1.74
+     },
+     {
+      "seed": 83,
+      "firstQ": 0.929,
+      "lateQ": 0.925,
+      "lateRmsd": 1.73
+     },
+     {
+      "seed": 95,
+      "firstQ": 0.921,
+      "lateQ": 0.932,
+      "lateRmsd": 1.68
+     },
+     {
+      "seed": 99,
+      "firstQ": 0.933,
+      "lateQ": 0.926,
+      "lateRmsd": 1.75
+     },
+     {
+      "seed": 107,
+      "firstQ": 0.925,
+      "lateQ": 0.926,
+      "lateRmsd": 1.72
+     },
+     {
+      "seed": 119,
+      "firstQ": 0.917,
+      "lateQ": 0.928,
+      "lateRmsd": 1.74
+     }
+    ],
+    "nativeLaterButFirstBlockFails": 3,
+    "notNativeLaterButFirstBlockPasses": 0,
+    "lowestFirstBlockAmongNative": 0.9029017857142856,
+    "highestFirstBlockAmongNotNative": 0.9332589285714284
+   },
+   "warmAtTFold": {
+    "chains": 17,
+    "escapedWithinBudget": 17,
+    "escapeSteps": [
+     5000,
+     5000,
+     5000,
+     10000,
+     10000,
+     5000,
+     60000,
+     30000,
+     15000,
+     10000,
+     10000,
+     10000,
+     35000,
+     65000,
+     5000,
+     10000,
+     5000
+    ]
+   },
+   "melt": [
+    {
+     "hold": 0,
+     "runs": 102,
+     "notNative": 23,
+     "medianMeltSteps": 2000
+    },
+    {
+     "hold": 10000,
+     "runs": 102,
+     "notNative": 12,
+     "medianMeltSteps": 12000
+    },
+    {
+     "hold": 20000,
+     "runs": 102,
+     "notNative": 17,
+     "medianMeltSteps": 22000
+    }
+   ]
+  },
+  "1UBQ": {
+   "tNative": 0.5,
+   "tFold": 0.85,
+   "native": {
+    "blocks": 1200,
+    "lowestBlockQ": 0.9753144654088054,
+    "medianBlockQ": 0.987421383647799,
+    "blocksBelowConfirmQ": 0,
+    "medianBlockRmsd": 1.0425001528170488,
+    "highestBlockRmsd": 2.496777190898415
+   },
+   "left": {
+    "runs": 120,
+    "nativeLater": 115,
+    "notNativeLater": [
+     {
+      "seed": 12,
+      "firstQ": 0.927,
+      "lateQ": 0.945,
+      "lateRmsd": 4.03
+     },
+     {
+      "seed": 16,
+      "firstQ": 0.931,
+      "lateQ": 0.942,
+      "lateRmsd": 3.86
+     },
+     {
+      "seed": 36,
+      "firstQ": 0.94,
+      "lateQ": 0.942,
+      "lateRmsd": 4.1
+     },
+     {
+      "seed": 86,
+      "firstQ": 0.938,
+      "lateQ": 0.943,
+      "lateRmsd": 3.93
+     },
+     {
+      "seed": 109,
+      "firstQ": 0.934,
+      "lateQ": 0.945,
+      "lateRmsd": 3.91
+     }
+    ],
+    "nativeLaterButFirstBlockFails": 0,
+    "notNativeLaterButFirstBlockPasses": 0,
+    "lowestFirstBlockAmongNative": 0.9721698113207552,
+    "highestFirstBlockAmongNotNative": 0.9396226415094342
+   },
+   "warmAtTFold": {
+    "chains": 5,
+    "escapedWithinBudget": 1,
+    "escapeSteps": [
+     20000,
+     -1,
+     -1,
+     -1,
+     -1
+    ]
+   },
+   "melt": [
+    {
+     "hold": 0,
+     "runs": 30,
+     "notNative": 24,
+     "medianMeltSteps": 2000
+    },
+    {
+     "hold": 10000,
+     "runs": 30,
+     "notNative": 1,
+     "medianMeltSteps": 12000
+    },
+    {
+     "hold": 20000,
+     "runs": 30,
+     "notNative": 1,
+     "medianMeltSteps": 22000
+    }
+   ]
+  }
+ }
+}

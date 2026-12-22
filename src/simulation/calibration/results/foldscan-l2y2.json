@@ -1,0 +1,85 @@
+{
+ "dt": 0.02,
+ "budget": 1000000,
+ "nSeeds": 40,
+ "summary": [
+  {
+   "id": "1L2Y",
+   "friction": 0.05,
+   "temperature": 0.4,
+   "success": 40,
+   "runs": 40,
+   "median": 6375,
+   "p90": 11075.000000000002,
+   "max": 17750,
+   "qAfter": 0.9621250000000001,
+   "qEndFailed": [],
+   "recoveries": 0
+  },
+  {
+   "id": "1L2Y",
+   "friction": 0.05,
+   "temperature": 0.45,
+   "success": 40,
+   "runs": 40,
+   "median": 6500,
+   "p90": 10775,
+   "max": 20750,
+   "qAfter": 0.9395625000000001,
+   "qEndFailed": [],
+   "recoveries": 0
+  },
+  {
+   "id": "1L2Y",
+   "friction": 0.05,
+   "temperature": 0.5,
+   "success": 40,
+   "runs": 40,
+   "median": 7375,
+   "p90": 11300,
+   "max": 15250,
+   "qAfter": 0.9077500000000007,
+   "qEndFailed": [],
+   "recoveries": 0
+  },
+  {
+   "id": "1L2Y",
+   "friction": 0.1,
+   "temperature": 0.4,
+   "success": 40,
+   "runs": 40,
+   "median": 4625,
+   "p90": 11050,
+   "max": 16000,
+   "qAfter": 0.9616406250000005,
+   "qEndFailed": [],
+   "recoveries": 0
+  },
+  {
+   "id": "1L2Y",
+   "friction": 0.1,
+   "temperature": 0.45,
+   "success": 40,
+   "runs": 40,
+   "median": 4875,
+   "p90": 9525,
+   "max": 16500,
+   "qAfter": 0.9408281250000006,
+   "qEndFailed": [],
+   "recoveries": 0
+  },
+  {
+   "id": "1L2Y",
+   "friction": 0.1,
+   "temperature": 0.5,
+   "success": 40,
+   "runs": 40,
+   "median": 5250,
+   "p90": 9550,
+   "max": 20750,
+   "qAfter": 0.9142187500000007,
+   "qEndFailed": [],
+   "recoveries": 0
+  }
+ ]
+}

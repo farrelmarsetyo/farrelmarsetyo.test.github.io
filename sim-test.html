@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Simulation test page</title>
+    <style>
+      body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #f6f5f1; color: #1b1b1b; }
+      main { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 16px; padding: 16px; height: 100vh; box-sizing: border-box; }
+      .stage { position: relative; min-height: 0; background: #fff; border: 1px solid #d5d2c8; }
+      aside { display: flex; flex-direction: column; gap: 12px; }
+      canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+      label { display: flex; flex-direction: column; gap: 4px; }
+      .row { display: flex; gap: 6px; flex-wrap: wrap; }
+      button, select { font: inherit; padding: 4px 10px; }
+      dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; font-variant-numeric: tabular-nums; }
+      dt { color: #666; }
+      dd { margin: 0; }
+      p { margin: 0; color: #666; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <aside>
+        <strong>Simulation test page</strong>
+        <p>Developer page for the folding engine. Not linked from the site.</p>
+        <label>Protein <select id="protein"></select></label>
+        <label><span>Temperature <output id="temperature-value"></output></span>
+          <input id="temperature" type="range" min="0.05" max="2" step="0.01" value="0.5" list="temperature-marks" />
+          <datalist id="temperature-marks"></datalist>
+        </label>
+        <p id="marks"></p>
+        <div class="row">
+          <button id="fold">Extended start</button>
+          <button id="unfold">Unfold</button>
+          <button id="native">Native</button>
+          <button id="pause">Pause</button>
+        </div>
+        <label>Speed
+          <select id="speed">
+            <option value="recommended">Recommended (a fold in about 5 s)</option>
+            <option value="max">As fast as possible</option>
+          </select>
+        </label>
+        <dl>
+          <dt>Q</dt><dd id="q">-</dd>
+          <dt>RMSD</dt><dd id="rmsd">-</dd>
+          <dt>steps/s</dt><dd id="sps">-</dd>
+          <dt>target</dt><dd id="target">-</dd>
+          <dt>steps since reset</dt><dd id="steps">-</dd>
+          <dt>time</dt><dd id="time">-</dd>
+          <dt>phase</dt><dd id="phase">-</dd>
+          <dt>snapshots/s</dt><dd id="fps">-</dd>
+          <dt>rollbacks</dt><dd id="recoveries">-</dd>
+        </dl>
+        <p>Drag a bead to pull it. Colour: grey = no native contacts formed, orange = all formed.</p>
+        <p id="error" role="alert"></p>
+      </aside>
+      <div class="stage"><canvas id="view"></canvas></div>
+    </main>
+    <script type="module" src="/src/sim-test/main.ts"></script>
+  </body>
+</html>
