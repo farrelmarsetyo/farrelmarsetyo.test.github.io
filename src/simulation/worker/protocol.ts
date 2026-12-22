@@ -13,7 +13,7 @@
  * also carries the rigid transform that best lays it over the native structure
  * (`rotation`, `translation`), for a renderer that prefers a steady view.
  */
-import type { Calibration, GoModel } from '../types';
+import type { Calibration, GoModel, ModelSource } from '../types';
 
 /**
  * Where a fold run is (see schedule.ts): 'folding' while the chain is hot
@@ -44,8 +44,13 @@ export type SimCommand =
    * The fold run the site shows: extended chain at tFold, cooled to tNative
    * when Q > 0.9, then checked; warmed or melted and tried again if the check
    * fails (see schedule.ts). Also resumes a paused simulation.
+   *
+   * With `fromCurrent: true` no new extended chain is made: the same schedule
+   * starts from the chain as it is (what the schedule itself does after a
+   * melt). For refolding a chain that the visitor heated or pulled apart; the
+   * seed is ignored.
    */
-  | { type: 'fold'; seed?: number }
+  | { type: 'fold'; seed?: number; fromCurrent?: boolean }
   /** Attach a spring between bead `index` and the point (x, y, z), engine frame, Å. Call again to move the point. */
   | { type: 'pull'; index: number; x: number; y: number; z: number; stiffness?: number }
   | { type: 'release' }
@@ -85,6 +90,8 @@ export interface LoadedModel {
   contacts: Uint16Array;
   nContacts: number;
   calibration: Calibration;
+  /** Where the structure came from (PDB entry, citation as the entry gives it). Shown in "About this simulation". */
+  source: ModelSource;
   /** Recommended default for setSpeed: the median fold then takes about TARGET_FOLD_SECONDS. */
   recommendedStepsPerSecond: number;
 }

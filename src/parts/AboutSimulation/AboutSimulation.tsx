@@ -1,0 +1,159 @@
+// AboutSimulation: the "About this simulation" button and the window it opens.
+// The window says, in plain language, what the simulation is and is not, what
+// pulling, the heat slider and "Fold it yourself" change in it, what the two
+// numbers mean, and which published structures the proteins come from.
+// Safe to change: the look in AboutSimulation.css; the text in
+// src/protein/foldWording.ts (about: ...).
+// Do not: type a title, citation or DOI here. They are copied from the PDB
+// entries when the structures are built (npm run structures) and read from
+// there, so they cannot drift from the source.
+import { useEffect, useId, useRef, useState } from 'react';
+import type { JSX, MouseEvent } from 'react';
+import { fillWording, foldWording } from '../../protein/foldWording';
+import { BUNDLED_MODELS, loadBundledModel } from '../../simulation/data';
+import type { ModelSource } from '../../simulation/types';
+import { useProteinStore } from '../../state/useProteinStore';
+import './AboutSimulation.css';
+
+/** One published structure, as its PDB entry describes it. */
+export interface AboutSource extends Pick<ModelSource, 'pdbId' | 'title' | 'citation' | 'doi'> {
+  /** The protein's everyday name, e.g. "Villin headpiece". */
+  name?: string;
+}
+
+/** The sources of all bundled proteins, read from the bundled structure files. */
+export async function loadAboutSources(): Promise<AboutSource[]> {
+  const models = await Promise.all(BUNDLED_MODELS.map((info) => loadBundledModel(info.id)));
+  return models.map((model) => ({
+    name: model.name,
+    pdbId: model.source.pdbId,
+    title: model.source.title,
+    citation: model.source.citation,
+    doi: model.source.doi,
+  }));
+}
+
+export interface AboutSimulationTextProps {
+  /** The structures to cite. null = not known yet. */
+  sources: readonly AboutSource[] | null;
+}
+
+/** The text itself, without the window around it. Needs no browser, so it can also be written into a page. */
+export function AboutSimulationText({ sources }: AboutSimulationTextProps): JSX.Element {
+  const words = foldWording.about;
+  return (
+    <div className="about-simulation__text">
+      {words.body.map((paragraph) => (
+        <p key={paragraph}>{paragraph}</p>
+      ))}
+      <h3>{words.handsTitle}</h3>
+      {words.hands.map((paragraph) => (
+        <p key={paragraph}>{paragraph}</p>
+      ))}
+      <h3>{words.measuresTitle}</h3>
+      {words.measures.map((paragraph) => (
+        <p key={paragraph}>{paragraph}</p>
+      ))}
+      <h3>{words.sourcesTitle}</h3>
+      {sources === null ? (
+        <p>{words.sourcesLoading}</p>
+      ) : (
+        <ul className="about-simulation__sources">
+          {sources.map((source) => (
+            <li key={source.pdbId}>
+              <p className="about-simulation__source-head">
+                {source.name ? <strong>{source.name}</strong> : null}
+                <a href={fillWording(words.pdbUrl, { id: encodeURIComponent(source.pdbId) })} target="_blank" rel="noreferrer">
+                  {fillWording(words.pdbLink, { id: source.pdbId })}
+                </a>
+              </p>
+              <p className="about-simulation__entry">{source.title}</p>
+              <p className="about-simulation__entry">{source.citation}</p>
+              {source.doi ? (
+                <p className="about-simulation__entry">
+                  <a href={fillWording(words.doiUrl, { doi: encodeURI(source.doi) })} target="_blank" rel="noreferrer">
+                    {fillWording(words.doiLink, { doi: source.doi })}
+                  </a>
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function AboutSimulation(): JSX.Element {
+  const [open, setOpen] = useState(false);
+  const [sources, setSources] = useState<readonly AboutSource[] | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  // Until the full list has arrived, the protein that is showing is cited from what the stage already knows.
+  const current = useProteinStore((s) => s.source);
+  const currentName = useProteinStore((s) => s.proteins.find((p) => p.id === s.source?.pdbId)?.name);
+
+  // showModal() gives what a dialog needs: focus stays inside, Escape closes,
+  // and focus returns to the button afterwards.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    else if (!open && dialog.open) dialog.close();
+  }, [open]);
+
+  // Fetch the citations the first time the window opens (a few kilobytes).
+  useEffect(() => {
+    if (!open || sources !== null) return undefined;
+    let cancelled = false;
+    loadAboutSources().then(
+      (loaded) => {
+        if (!cancelled) setSources(loaded);
+      },
+      () => {
+        // Offline: keep showing what is known (the current protein, or the "loading" line).
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [open, sources]);
+
+  const shown = sources ?? (current ? [{ ...current, name: currentName }] : null);
+
+  const onDialogClick = (event: MouseEvent<HTMLDialogElement>): void => {
+    // A click on the dimmed area around the window (the dialog element itself) closes it.
+    if (event.target === event.currentTarget) setOpen(false);
+  };
+
+  return (
+    <>
+      <button className="about-simulation__trigger" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        {foldWording.about.title}
+      </button>
+      <dialog
+        className="about-simulation"
+        ref={dialogRef}
+        aria-labelledby={titleId}
+        onClose={() => setOpen(false)}
+        onClick={onDialogClick}
+        onKeyDown={(event) => {
+          // Escape closes this window only, not a pop-up it was opened from.
+          if (event.key === 'Escape') event.stopPropagation();
+        }}
+      >
+        {open ? (
+          <div className="about-simulation__window">
+            <header className="about-simulation__head">
+              <h2 id={titleId}>{foldWording.about.title}</h2>
+              <button className="about-simulation__close" type="button" onClick={() => setOpen(false)}>
+                {foldWording.about.close}
+              </button>
+            </header>
+            <AboutSimulationText sources={shown} />
+          </div>
+        ) : null}
+      </dialog>
+    </>
+  );
+}

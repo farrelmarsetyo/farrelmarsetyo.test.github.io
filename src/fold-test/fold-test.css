@@ -1,0 +1,138 @@
+/* Developer test page for Fold mode. Not part of the public site.
+   The five colours below stand in for the ones settings.yml will provide. */
+
+:root,
+html[data-theme='light'] {
+  --bg: #ffffff;
+  --text: #16181d;
+  --muted: #6a6f7a;
+  --line: #e3e5e8;
+  --accent: #0b6e69;
+  --font: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
+  --text-size: 14px;
+  color-scheme: light;
+}
+
+html[data-theme='dark'] {
+  --bg: #101214;
+  --text: #e8eaed;
+  --muted: #9198a1;
+  --line: #2a2e33;
+  --accent: #4fd1c5;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--text-size);
+  line-height: 1.5;
+}
+
+.ft-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  grid-template-rows: minmax(0, 1fr);
+  height: 100dvh;
+}
+
+/* The protein fills this area edge to edge; the readout lies over one corner. */
+.ft-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ft-overlay {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  pointer-events: none;
+}
+
+.ft-corner {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+}
+
+.ft-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+}
+
+.ft-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.ft-head p,
+.ft-stand-in p {
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+}
+
+.ft-stand-in {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 1rem 1rem;
+  overflow: auto;
+}
+
+/* The controls, pinned to the bottom of the column. */
+.ft-pinned {
+  flex: none;
+  padding: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.ft-theme {
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--muted);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ft-theme:hover {
+  border-color: var(--text);
+}
+
+.ft-theme:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Narrow screens: the protein on top, the controls in a bar at the bottom. */
+@media (max-width: 899px) {
+  .ft-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .ft-overlay {
+    top: 0.75rem;
+    left: 0.75rem;
+  }
+
+  .ft-theme {
+    min-height: 2.75rem;
+  }
+}

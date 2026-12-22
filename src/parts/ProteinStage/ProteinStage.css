@@ -1,0 +1,127 @@
+/* ProteinStage: the area where the protein is drawn.
+   Colours, font and sizes come from the shared variables (settings.yml).
+   The canvas is see-through: what you see behind the protein is --bg. */
+
+.protein-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.protein-stage__view {
+  position: absolute;
+  inset: 0;
+}
+
+/* Created by the 3D code (src/protein/FoldStage.ts). */
+.protein-stage__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* One finger turns or pulls, two fingers zoom: the canvas handles touch itself. */
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+
+.protein-stage__canvas:active {
+  cursor: grabbing;
+}
+
+.protein-stage__canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Name and number of the residue under the pointer, or of the one being pulled. Moved by the 3D code. */
+.protein-stage__label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: -2.1em 0 0 0.8em;
+  padding: 0.1em 0.45em;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font, inherit);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  /* Never in the way of the pointer or a finger. */
+  pointer-events: none;
+  user-select: none;
+  visibility: hidden;
+}
+
+.protein-stage__label--shown {
+  visibility: visible;
+}
+
+/* Near the right edge the label sits to the left of its residue instead. */
+.protein-stage__label--left {
+  margin-left: 0;
+  translate: calc(-100% - 0.8em) 0;
+}
+
+/* Read by screen readers, not shown. */
+.protein-stage__description {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.protein-stage__message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 1rem;
+  color: var(--muted);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Without WebGL: the still drawing fills the area, with the reason under it. */
+.protein-stage__still {
+  position: absolute;
+  inset: 12% 10% 18%;
+}
+
+.protein-stage__message--below {
+  inset: auto 0 0;
+  display: block;
+  padding: 1.25rem 1rem;
+}
+
+.protein-stage__play {
+  position: absolute;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  padding: 0.45em 0.9em;
+  border: 1px solid var(--text);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.protein-stage__play:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.protein-stage__play:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

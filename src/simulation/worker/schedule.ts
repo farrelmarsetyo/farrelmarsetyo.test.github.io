@@ -142,6 +142,16 @@ export class FoldController {
   }
 
   /**
+   * Begin a fold run from the chain as it is (no new extended chain): tFold,
+   * then cool and check exactly as in start(). This is what the schedule
+   * itself does after a melt. Nothing but the thermostat is touched.
+   */
+  startFromCurrent(engine: GoEngine): void {
+    engine.setTemperature(this.calibration.tFold);
+    this.begin(engine);
+  }
+
+  /**
    * The engine had to replace a broken chain by a new extended one (see
    * GoEngine.hardResets) during a run, or after one had finished: carry on as a
    * fresh run from that chain. (Nothing happens if no run was ever started or

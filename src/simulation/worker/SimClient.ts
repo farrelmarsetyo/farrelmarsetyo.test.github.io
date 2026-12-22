@@ -226,10 +226,13 @@ export class SimClient {
    * warmed or melted and tried again (foldPhase goes back to 'folding',
    * foldReheats counts). Also resumes a paused simulation. The same seed gives
    * the same run in the same browser.
+   *
+   * fold(undefined, { fromCurrent: true }) runs the same schedule from the
+   * chain as it is, without replacing it by an extended one.
    */
-  fold(seed?: number): void {
+  fold(seed?: number, options: { fromCurrent?: boolean } = {}): void {
     this.pausedByPage = false;
-    this.send({ type: 'fold', seed });
+    this.send(options.fromCurrent === true ? { type: 'fold', fromCurrent: true } : { type: 'fold', seed });
     // fold starts the worker; a hidden page holds it until it is shown.
     if (this.pageHidden) this.send({ type: 'pause' });
   }

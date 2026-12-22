@@ -238,7 +238,8 @@ export class SimHost {
         break;
       case 'fold':
         e.clearPull();
-        this.foldController?.start(e, command.seed);
+        if (command.fromCurrent === true) this.foldController?.startFromCurrent(e);
+        else this.foldController?.start(e, command.seed);
         this.stepsAtReset = e.stepCount;
         this.wantRunning = true;
         this.start(0);
@@ -331,6 +332,7 @@ export class SimHost {
         contacts: Uint16Array.from(model.contacts),
         nContacts: engine.nContacts,
         calibration: { ...model.calibration },
+        source: { ...model.source, notes: [...(model.source?.notes ?? [])] },
         recommendedStepsPerSecond: recommendedStepsPerSecond(model),
       };
 

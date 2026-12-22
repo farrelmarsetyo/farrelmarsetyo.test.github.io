@@ -1,0 +1,206 @@
+/* FoldControls: the controls of the folding protein, as a panel (desktop) or a
+   bottom bar (phone). Colours and font come from the shared variables
+   (settings.yml). */
+
+.fold-controls {
+  color: var(--text);
+  font-family: var(--font, inherit);
+  font-size: var(--text-size, inherit);
+  line-height: 1.4;
+}
+
+.fold-controls__label {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.fold-controls__button {
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--muted);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fold-controls__button:hover:not(:disabled) {
+  border-color: var(--text);
+}
+
+/* "Pause" while paused, "More" while open: colours swapped. */
+.fold-controls__button[data-on='true'],
+.fold-controls__button[aria-expanded='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+.fold-controls__button:disabled {
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: default;
+}
+
+.fold-controls__button:focus-visible,
+.fold-controls input[type='range']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- heat slider: a line with a square handle, "cold" and "hot" at its ends ---- */
+
+.fold-controls__slider {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.fold-controls__end {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.fold-controls input[type='range'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 1.75rem;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.fold-controls input[type='range']::-webkit-slider-runnable-track {
+  height: 1px;
+  background: var(--muted);
+}
+
+.fold-controls input[type='range']::-moz-range-track {
+  height: 1px;
+  background: var(--muted);
+}
+
+.fold-controls input[type='range']::-webkit-slider-thumb {
+  width: 0.6rem;
+  height: 1.25rem;
+  margin-top: calc(-0.625rem + 0.5px);
+  border: 0;
+  border-radius: 0;
+  background: var(--text);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.fold-controls input[type='range']::-moz-range-thumb {
+  width: 0.6rem;
+  height: 1.25rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--text);
+}
+
+.fold-controls input[type='range']:hover:not(:disabled)::-webkit-slider-thumb {
+  background: var(--accent);
+}
+
+.fold-controls input[type='range']:hover:not(:disabled)::-moz-range-thumb {
+  background: var(--accent);
+}
+
+.fold-controls input[type='range']:disabled {
+  cursor: default;
+}
+
+.fold-controls input[type='range']:disabled::-webkit-slider-thumb {
+  background: var(--muted);
+}
+
+.fold-controls input[type='range']:disabled::-moz-range-thumb {
+  background: var(--muted);
+}
+
+/* ---- panel: stacked, for a column about 330px wide ---- */
+
+.fold-controls--panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* Fixed shares, so the row does not shuffle when "Unfold" becomes "Fold again" or "Pause" becomes "Resume". */
+.fold-controls--panel .fold-controls__buttons {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 5fr);
+  gap: 0.4rem;
+}
+
+.fold-controls--panel .about-simulation__trigger {
+  align-self: flex-start;
+  margin-top: -0.35rem;
+}
+
+/* ---- bar: one row of finger-sized buttons along the bottom of a phone ---- */
+
+.fold-controls--bar {
+  position: relative;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.fold-controls--bar .fold-controls__row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  /* Room for the home indicator on phones without a button. */
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.fold-controls--bar .fold-controls__button,
+.fold-controls--bar .protein-picker__button,
+.fold-controls--bar .about-simulation__trigger {
+  min-height: 2.75rem;
+}
+
+.fold-controls--bar .protein-picker__button {
+  justify-content: center;
+  padding: 0.3rem 0.5rem;
+}
+
+/* The pop-up behind "More": lies over the bottom of the protein's area, just
+   above the bar, so opening it does not resize the protein. */
+.fold-controls__more {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem 0.75rem 0.25rem;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.fold-controls__more .fold-controls__buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.fold-controls__more input[type='range'] {
+  height: 2.75rem;
+}
+
+.fold-controls__more .about-simulation__trigger {
+  align-self: flex-start;
+}

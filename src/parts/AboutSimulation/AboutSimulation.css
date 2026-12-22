@@ -1,0 +1,136 @@
+/* AboutSimulation: the "About this simulation" button and its window.
+   Colours and font come from the shared variables (settings.yml). */
+
+/* The button looks like a quiet link. */
+.about-simulation__trigger {
+  min-height: 2.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-family: var(--font, inherit);
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.about-simulation__trigger:hover {
+  color: var(--text);
+}
+
+.about-simulation__trigger:focus-visible,
+.about-simulation__close:focus-visible,
+.about-simulation a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.about-simulation {
+  width: min(36rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: 0;
+  border: 1px solid var(--text);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font, inherit);
+  font-size: var(--text-size, inherit);
+  line-height: 1.55;
+  overflow: auto;
+}
+
+/* The page behind is dimmed with the page's own background colour. */
+.about-simulation::backdrop {
+  background: var(--bg);
+  opacity: 0.8;
+}
+
+.about-simulation__window {
+  padding: 0 1.25rem 1.25rem;
+}
+
+.about-simulation__head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 0 0.7rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.about-simulation__head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.about-simulation__close {
+  /* 44 px: comfortable under a finger. */
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--muted);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.about-simulation__close:hover {
+  border-color: var(--text);
+}
+
+.about-simulation__text p {
+  margin: 0.8rem 0 0;
+  max-width: 34rem;
+}
+
+.about-simulation__text h3 {
+  margin: 1.5rem 0 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.about-simulation a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+
+.about-simulation__sources {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.about-simulation__sources li {
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+
+.about-simulation__sources .about-simulation__source-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 1rem;
+  margin: 0;
+}
+
+.about-simulation__source-head strong {
+  font-weight: 600;
+}
+
+/* Title and citation are shown exactly as the PDB entry gives them (in capitals), a size smaller. */
+.about-simulation__sources .about-simulation__entry {
+  margin: 0.3rem 0 0;
+  color: var(--muted);
+  font-size: 0.85em;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

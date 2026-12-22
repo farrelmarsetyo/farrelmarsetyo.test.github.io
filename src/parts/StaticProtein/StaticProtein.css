@@ -1,0 +1,16 @@
+/* StaticProtein: the still drawing of the folded protein.
+   It is drawn in the text colour, like a line drawing; set `color` on a parent
+   to change it. */
+
+.static-protein {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--text);
+}
+
+/* The gap left around a part of the chain that passes in front of another. */
+.static-protein__halo {
+  stroke: var(--bg);
+  stroke-linecap: butt;
+}
