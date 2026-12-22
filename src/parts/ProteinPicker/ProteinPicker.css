@@ -122,3 +122,16 @@
 .protein-picker__option--active .protein-picker__detail {
   color: inherit;
 }
+
+/* In the controls panel the list is exactly as wide as its button (the width of the column), whatever the
+   names in it: a long line wraps instead of pushing the list past the edge of the screen. (The small
+   picker in the phone bar keeps a list wider than its button.) */
+.protein-picker:not(.protein-picker--compact) .protein-picker__list {
+  width: 100%;
+  max-width: 100%;
+}
+
+.protein-picker__option > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

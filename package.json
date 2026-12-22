@@ -13,6 +13,7 @@
     "structures": "tsx tools/structures/build-structures.ts"
   },
   "dependencies": {
+    "molstar": "^5.14.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.188.0"

@@ -88,8 +88,8 @@ content:
   authors: Authors
   venue: Published in
   links: Links
-  # Not on the site yet: it belongs to the molecule viewer, which is still
-  # being built. Changing it has no effect for now.
+  # The button on the page of an item that has a "pdbId:" line. It opens
+  # that structure in the molecule viewer.
   show-structure: Show structure
   download-cv: Download CV
   placeholder-image-alt: No picture yet
@@ -141,9 +141,12 @@ palette:
   group-proteins: Proteins
   group-actions: Actions
   fold-protein: Fold {protein}
-  # Not on the site yet: it belongs to the molecule viewer, which is still
-  # being built. Changing it has no effect for now.
+  # {protein} is a protein's name or a PDB id. view-mode and fold-mode
+  # switch the middle of the page between the molecule viewer and the
+  # folding simulation.
   view-protein: View {protein} in the molecule viewer
+  view-mode: View mode
+  fold-mode: Fold mode
   open-cv: Open CV
   light-theme: Light theme
   dark-theme: Dark theme
@@ -301,14 +304,20 @@ readout:
   announce: "{phase}. {percent}% folded."
 
 
-# One or two words for what the protein is doing right now.
+# A few words for what the protein is doing right now.
+# "checking" is shown for a moment after the chain has reached its shape: the
+# site watches it a little longer before it says "Folded".
+# "restarting" is shown when that check has failed twice and the site heats
+# the chain apart to let it fold again from the start.
 phase:
   loading: Loading
   still: Folded
   folding: Folding
+  checking: Checking the fold
   folded: Folded
   unfolding: Unfolding
   unfolded: Unfolded
+  restarting: The fold did not hold. Starting over
   pulling: Pulling
   challenge: Your turn
   won: You folded it
@@ -342,35 +351,150 @@ simulation-info:
   doi-link: DOI {doi}
 
 
-# View mode: the molecule viewer. {id} becomes the PDB id that was typed.
-# The four lines that start with "error-" are shown when loading fails.
-# NOT ON THE SITE YET: the molecule viewer is still being built, so
-# changing these labels has no effect for now.
+# View mode: the molecule viewer in the middle of the page. It shows any
+# structure of the Protein Data Bank. {id} becomes the PDB id, for example
+# 1UBQ. The other words in curly brackets are explained next to their label.
 viewer:
   title: Molecule viewer
+  # The name of the browser tab while a structure is shown.
+  browser-title: "{id} in the molecule viewer"
+  # The small switch in the corner of the middle column: the folding
+  # simulation, or the molecule viewer. mode-label is its name for screen
+  # readers. Keep mode-fold and mode-view short: they sit side by side.
+  mode-label: Fold a protein or view a structure
+  mode-fold: Fold
+  mode-view: View
+  # The viewer's controls. controls-label names them for screen readers.
+  controls-label: Viewer controls
   pdb-id-label: PDB id
   pdb-id-placeholder: for example 1UBQ
   load: Load
-  loading: Loading {id}
   representation: Drawing style
   cartoon: Cartoon
-  ball-and-stick: Ball and stick
-  spacefill: Spacefill
   surface: Surface
+  ball-and-stick: Ball and stick
   colouring: Colouring
   colour-by-chain: By chain
   colour-by-secondary-structure: By secondary structure
-  colour-by-residue: By residue type
-  colour-by-element: By element
-  colour-rainbow: Rainbow, start to end
+  colour-by-b-factor: By B-factor
   spin: Spin
   reset: Reset view
   screenshot: Save picture
-  fold-this-one: Fold this one
-  error-invalid-id: I can't use {id} as a PDB id. A PDB id has 4 characters, for example 1UBQ.
+  screenshot-failed: The picture could not be saved. Try again.
+  # Read out by screen readers when the picture was saved. {file} is the
+  # name of the picture file, for example 1UBQ.png.
+  screenshot-saved: The picture was saved as {file}.
+  # Two notes shown next to the structure when they apply.
+  simplified-note: This structure is very large, so only a simple outline of its chains is drawn. The drawing style cannot be changed for it.
+  no-b-factors-note: This entry has no B-factors, so this colouring shows a single colour.
+  # What the middle column says. "empty" is shown before a structure is
+  # chosen. It mentions the field named by pdb-id-label above: if you
+  # rename that label, change the words here too. "empty-sidebars-hidden"
+  # takes its place while the side columns are hidden (the field is in
+  # one of them); {button} is the name of the button that shows them again.
+  empty: Type the PDB id of a structure (4 characters, for example 1UBQ) into the PDB id field and press the button next to it. Almost every entry of the Protein Data Bank can be shown. A few are too large for a browser.
+  empty-sidebars-hidden: The viewer is empty. Press "{button}" to get the PDB id field back.
+  # While a structure is on its way: first its file is fetched, then (the
+  # first time only) the viewer itself is loaded, then the picture is
+  # drawn. "viewer-slow" replaces "starting" when the viewer has not
+  # arrived after 20 seconds; "reload" is the button under it.
+  downloading: Fetching {id} from the Protein Data Bank…
+  starting: Getting the viewer ready for {id}…
+  viewer-slow: The viewer itself is still on its way. It is a large download (about 1 MB), so it takes a while on a slow connection. If nothing changes, check the internet connection and reload the page.
+  reload: Reload the page
+  drawing: Drawing {id}…
+  # Read out by screen readers when the structure has appeared.
+  shown: "{id} is shown."
+  # "working" is shown while a new drawing style or colouring is being
+  # worked out, or a picture is being made. On a large structure that
+  # takes a few seconds.
+  working: Working…
+  # "facts" is the small line under the structure's title, and {models}
+  # is how many models the entry holds. "hovered" names the residue under
+  # the pointer: {residue} is its name, {number} its number.
+  entry-link: "{id} at the Protein Data Bank"
+  facts: Chains {chains} · Residues {residues} · Atoms {atoms}
+  model-one-of: Model 1 of {models} is shown.
+  hovered: "{residue} {number}, chain {chain}"
+  # Read out by screen readers only: the name of the 3D view, what it
+  # shows, and which keys move it. {title} is the entry's title, {style}
+  # and {colouring} are the drawing style and colouring in use, {names}
+  # the short names of the other molecules in the entry.
+  canvas-label: 3D structure of {id}
+  description: "PDB entry {id}: {title}. Chains: {chains}. Residues: {residues}. Atoms: {atoms}. Drawing style: {style}. Colouring: {colouring}."
+  description-ligands: "Other molecules shown: {names}."
+  keyboard-help: Arrow keys turn the structure. Plus and minus zoom in and out. 0 or Home resets the view.
+  # Shown when a structure cannot be loaded. Each says what happened and
+  # what to do next. {megabytes} is the size of the file. show-anyway and
+  # try-again are the buttons under these messages.
+  error-invalid-id: I can't use "{id}" as a PDB id. A PDB id has 4 characters and starts with a digit, for example 1UBQ.
   error-not-found: The Protein Data Bank has no entry called {id}. Check the id and try again.
   error-network: I could not reach the Protein Data Bank. Check the internet connection and try again.
-  error-too-large: The structure {id} is too large to show here. Try a smaller one.
+  error-too-large-can-show: "{id} is a very large structure. I can show a simple outline of its chains; that takes a little longer to load."
+  error-too-large-size: The file is about {megabytes} MB.
+  error-too-large-refused: "{id} is too large to show in a browser. Open it at the Protein Data Bank instead, or try a smaller structure."
+  error-not-a-structure: What the Protein Data Bank sent for {id} is not a structure file I can read. Try again, or try another id.
+  error-no-webgl: This browser cannot show 3D structures. You can still open {id} at the Protein Data Bank.
+  error-viewer-failed: The viewer could not be loaded. Check the internet connection and try again.
+  show-anyway: Show the outline
+  try-again: Try again
+  # "Fold this one" appears when the structure is a single protein chain
+  # with no gaps and not too long: it builds the folding simulation for
+  # that protein. Otherwise one of the "cannot-fold-" lines says why not.
+  # {chains} and {residues} are counted in the structure; {limit} is the
+  # longest chain the simulation takes; {from}, {to} and {number} are
+  # residue numbers.
+  fold-this-one: Fold this one
+  fold-this-one-hint: Folds this protein with settings that are estimated automatically. It may fold poorly, or not at all.
+  # The line under the button when the structure is one of the proteins
+  # that come with the site (their settings were measured, not estimated).
+  fold-this-one-hint-bundled: This protein comes with the site, so it folds with the settings that were measured for it.
+  fold-building: Building the model…
+  fold-failed: I could not build a folding model from {id}. The structure is still here in the viewer.
+  cannot-fold-no-protein: This one cannot be folded here, because the entry has no protein chain.
+  cannot-fold-multiple-chains: This one cannot be folded here, because it has {chains} protein chains and the simulation folds a single chain.
+  cannot-fold-too-long: This one cannot be folded here, because its chain has {residues} residues and the simulation takes at most {limit}.
+  cannot-fold-too-short: This one cannot be folded here, because its chain has only {residues} residues, too few to fold.
+  # Residues are missing from the chain. The first two lines say which
+  # ones; "cannot-fold-gap" is used when the site cannot tell which.
+  cannot-fold-gap-range: This one cannot be folded here, because residues {from} to {to} are missing in this entry and the simulation needs a chain without gaps.
+  cannot-fold-gap-one: This one cannot be folded here, because residue {number} is missing in this entry and the simulation needs a chain without gaps.
+  cannot-fold-gap: This one cannot be folded here, because residues are missing from its chain and the simulation needs a chain without gaps.
+  cannot-fold-missing-atom: This one cannot be folded here, because one of its residues has no position for its alpha carbon atom in this entry, and the simulation needs that atom of every residue.
+  cannot-fold-nucleic-acid: This one cannot be folded here, because its protein chain comes together with DNA or RNA and the simulation folds a protein chain on its own.
+  cannot-fold-too-large: This one cannot be folded here, because the structure is far larger than a single chain of {limit} residues.
+  cannot-fold-other: This one cannot be folded here, because I could not build a folding model from its file.
+  # Shown when the site could not find out whether the structure can be
+  # folded, because a part of the site did not load. fold-check-again is
+  # the button next to it.
+  fold-check-failed: I could not check whether this one can be folded here, because a part of this site did not load. Check the internet connection and check again.
+  fold-check-again: Check again
+  #
+  # ---- After "Fold this one": the folding simulation of that protein ----
+  # {id} is the protein's PDB id and {n} its number of residues.
+  #
+  # Shown when "Fold this one" is pressed in a browser where the folding
+  # simulation itself is not running.
+  fold-no-simulation: The folding simulation is not running in this browser, so this structure cannot be folded here.
+  # The small line under such a protein in the list of proteins. The
+  # protein is listed under its PDB id.
+  from-viewer-detail: "{n} residues · from the viewer"
+  # Shown over the protein for as long as it is on screen. Keep saying it:
+  # nobody has checked the settings of such a protein by hand.
+  estimated-note: Settings for {id} were estimated automatically, not checked by hand.
+  # Shown when the protein has still not folded after about a minute
+  # (a minute and a half on a slow phone or computer).
+  # fold-try-again is the button under it: it starts over with a new chain.
+  not-folded-yet: This one has not folded yet. Automatic settings do not suit every protein. Try again or pick another.
+  fold-try-again: Try again
+  # Shown with the protein's reference in the "About this simulation" window.
+  about-estimated: The simulation settings for this protein were estimated automatically from its length and the number of contacts in its structure. Nobody has measured them or checked them by hand, so it may fold slowly or not at all.
+  # Shown under it when the entry gives no position for the first or the
+  # last residues of the chain, so that the folding model is shorter than
+  # the structure in the viewer. {residues} are their names and numbers,
+  # for example ARG 802; {n} is how many there are.
+  about-end-left-out: One residue at an end of the chain ({residues}) has no position for its alpha carbon atom in this entry, so the folding model leaves it out. That is why the fold view counts one residue fewer than the viewer.
+  about-ends-left-out: "{n} residues at the ends of the chain ({residues}) have no position for their alpha carbon atom in this entry, so the folding model leaves them out. That is why the fold view counts {n} residues fewer than the viewer."
 
 
 # How dates are written on the site. {day}, {month} and {year} are filled

@@ -175,13 +175,45 @@ made yourself) is not read; the build report tells you if that happens.
 If the name does not match a file in `images/`, the item gets a plain
 grey placeholder and the build report tells you.
 
-### Show a protein structure with an item (not on the site yet)
+### Show a protein structure with an item
 
-This belongs to the molecule viewer, which is still being built. You
-can already write the protein's four-character PDB id after `pdbId:`,
-for example `pdbId: 1UBQ`: nothing is shown for it now, and once the
-viewer is there the item's page gets a "Show structure" button by
-itself. Delete the line if the item has no structure.
+Any item can carry one structure from the Protein Data Bank
+(rcsb.org). Its page then gets a "Show structure" button, which opens
+the structure in the middle of the site, where the folding protein
+normally is.
+
+1. Find the structure's PDB id. It has exactly four characters and
+   starts with a digit, for example `1UBQ`. It is in the address of the
+   structure's page: `https://www.rcsb.org/structure/1UBQ`.
+2. Open the item's file. Between the two `---` lines, add a line of
+   its own (or fill in the one the template gave you):
+
+   ```
+   pdbId: 1UBQ
+   ```
+
+3. Commit. The item's page now shows "Show structure" with the id next
+   to it.
+
+Pressing the button shows the structure with its title and a link to
+its page at the Protein Data Bank. The small "Fold" and "View" switch
+in the corner goes back to the folding protein. Nothing is stored on
+your site: the structure is fetched from the Protein Data Bank when a
+visitor asks for it.
+
+If the id is not four characters starting with a digit, the button is
+left off and the build report tells you. To remove the button, delete
+the `pdbId:` line.
+
+To link to a structure from your text instead, write its address as
+`/view/` and the id:
+
+```
+The fold is the same as in [ubiquitin](/view/1UBQ/).
+```
+
+If the id in such a link is not a PDB id, the build report tells you
+which file and line.
 
 ### Link to a file of your own (a poster, a PDF)
 
@@ -266,9 +298,6 @@ so change its facts only if the simulation itself has changed.
 Open `wording.yml`. Change only the text to the right of the colon.
 Words in curly brackets, like `{name}` or `{count}`, are filled in by
 the site: keep them, and move them where they belong in your sentence.
-
-A few labels in that file are marked "not on the site yet" (they belong
-to the molecule viewer). Changing them has no effect for now.
 
 ## Choose the protein
 

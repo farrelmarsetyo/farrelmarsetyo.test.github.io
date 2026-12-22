@@ -1,8 +1,10 @@
 /**
  * commands: everything the search-and-commands window (Ctrl+K / Cmd+K) can
  * do, as one list. Go to a page or an item, fold one of the proteins, pause
- * or unfold it, change the theme, hide or show the side columns, open or
- * close the whole menu, open the CV or one of the links.
+ * or unfold it, look at a structure in the molecule viewer, switch between
+ * the folding simulation and the viewer, change the theme, hide or show the
+ * side columns, open or close the whole menu, open the CV or one of the links.
+ * Typing a PDB id (4 characters, for example 4HHB) offers to view that entry.
  * Farrel: the wording of every entry is in my-site/wording.yml (palette).
  * The pages, items, links and proteins are found by themselves.
  *
@@ -16,10 +18,11 @@
  */
 import { countLabel, featuredItems, fill, itemSearchText, metaLine, pages, sectionName, site, typeName, visibleItems, visibleSections, wording } from '../content';
 import type { MenuSection, PageHeading, SiteItem, SiteLink, ThemeChoice } from '../content';
-import { router } from '../routing';
+import { fromViewerDetail } from '../content/customFoldWording';
+import { VIEW_MODE_AVAILABLE, isPdbId, leaveViewer, openViewer, router, showInViewer } from '../routing';
 import { currentBreakpoint } from '../state/breakpoint';
 import { layoutCommands, layoutStore } from '../state/layoutStore';
-import { proteinCommands, proteinStore } from '../state/proteinStore';
+import { isCustomProtein, proteinCommands, proteinStore } from '../state/proteinStore';
 import type { ProteinInfo, ProteinPhase } from '../state/proteinStore';
 import { themeCommands, themeStore } from '../state/themeStore';
 import type { ShownTheme } from '../state/themeStore';
@@ -99,6 +102,8 @@ export interface CommandInput {
   aboutSimulation: boolean;
   /** The "/" shortcut is on. */
   singleKeys: boolean;
+  /** The molecule viewer: whether the site has it, and whether the middle shows it right now. */
+  viewer: { available: boolean; shown: boolean };
 }
 
 /** What the commands do. The real ones are below; tests pass their own. */
@@ -106,6 +111,11 @@ export interface CommandActions {
   /** Open a page of the site (content form: "/igem/igem-2025"), optionally at a heading. */
   go(path: string, hash?: string): void;
   foldProtein(id: string): void;
+  /** Show a PDB entry in the molecule viewer. */
+  viewEntry(id: string): void;
+  /** Switch the middle of the site to the molecule viewer, or back to the folding simulation. */
+  viewMode(): void;
+  foldMode(): void;
   togglePause(): void;
   unfold(): void;
   refold(): void;
@@ -177,11 +187,33 @@ export function buildCommands(input: CommandInput, actions: CommandActions): Com
       id: `fold:${info.id}`,
       group: 'proteins',
       title: fill(words.foldProtein, { protein: info.name }),
-      detail: fill(wording.controls.proteinDetail, { id: info.id, n: info.n }),
+      // A protein from the viewer is called by its PDB id: its detail is the line the list of proteins shows, not the id again.
+      detail: isCustomProtein(info) ? fromViewerDetail(info.id, info.n) : fill(wording.controls.proteinDetail, { id: info.id, n: info.n }),
       keywords: `${wording.controls.protein} ${wording.protein.label}`,
       suggested: info.id !== protein.id,
       run: () => actions.foldProtein(info.id),
     });
+  }
+  // The same proteins, and the structures that belong to items, in the molecule viewer.
+  if (input.viewer.available) {
+    const offered = new Set<string>();
+    const view = (id: string, name: string, detail: string, keywords: string): void => {
+      if (offered.has(id)) return;
+      offered.add(id);
+      commands.push({
+        id: viewCommandId(id),
+        group: 'proteins',
+        title: fill(words.viewProtein, { protein: name }),
+        // The id is the detail of a protein that has a name; one that is called by its id does not say it twice.
+        detail: detail === name ? undefined : detail,
+        keywords: `${wording.viewer.title} ${id} ${keywords}`,
+        run: () => actions.viewEntry(id),
+      });
+    };
+    for (const info of input.proteins) view(info.id, info.name, info.id, wording.controls.protein);
+    for (const item of input.items) {
+      if (item.pdbId !== null) view(item.pdbId.toUpperCase(), item.pdbId.toUpperCase(), item.title, wording.content.showStructure);
+    }
   }
 
   // ---- Actions -------------------------------------------------------------------
@@ -197,7 +229,7 @@ export function buildCommands(input: CommandInput, actions: CommandActions): Com
       action('protein:pause', protein.paused ? words.resume : words.pause, actions.togglePause, { keywords: aboutProtein });
     }
     if (!protein.challengeActive) {
-      const open = protein.phase === 'unfolded' || protein.phase === 'unfolding';
+      const open = protein.phase === 'unfolded' || protein.phase === 'unfolding' || protein.phase === 'restarting';
       action('protein:unfold', open ? words.refold : words.unfold, open ? actions.refold : actions.unfold, { keywords: aboutProtein });
     }
     action('protein:reset-view', words.resetView, actions.resetView, { keywords: aboutProtein });
@@ -207,6 +239,13 @@ export function buildCommands(input: CommandInput, actions: CommandActions): Com
     }
   }
   if (input.aboutSimulation) action('about-simulation', wording.menu.aboutThisSimulation, actions.aboutSimulation);
+
+  // What the middle of the site shows: the folding simulation or the molecule viewer.
+  if (input.viewer.available) {
+    const both = `${wording.viewer.title} ${wording.viewer.modeLabel} ${wording.protein.label}`;
+    if (input.viewer.shown) action('mode', words.foldMode, actions.foldMode, { keywords: both, suggested: true });
+    else action('mode', words.viewMode, actions.viewMode, { keywords: both, suggested: true });
+  }
 
   // The theme. All three are always there; the one in use says so.
   // Each is also found by the word on the switch under the menu ("Auto", "Light", "Dark").
@@ -257,6 +296,25 @@ export function buildCommands(input: CommandInput, actions: CommandActions): Com
   return commands;
 }
 
+/** The id of the command that shows a PDB entry in the molecule viewer. */
+function viewCommandId(pdbId: string): string {
+  return `view:${pdbId.toUpperCase()}`;
+}
+
+/**
+ * What was typed is itself a PDB id (4 characters, the first a digit, for
+ * example 4HHB): offer to show that entry, whatever it is. Nothing is looked
+ * up; if the Protein Data Bank has no such entry the viewer says so.
+ * Four digits and no letter is read as a year someone is searching for, not as an id.
+ */
+export function typedCommands(query: string, commands: readonly Command[], actions: CommandActions = siteActions, available: boolean = VIEW_MODE_AVAILABLE): Command[] {
+  const typed = query.trim();
+  if (!available || !isPdbId(typed) || !/[A-Za-z]/.test(typed)) return [];
+  const id = typed.toUpperCase();
+  if (commands.some((command) => command.id === viewCommandId(id))) return [];
+  return [{ id: viewCommandId(id), group: 'proteins', title: fill(wording.palette.viewProtein, { protein: id }), keywords: wording.viewer.title, run: () => actions.viewEntry(id) }];
+}
+
 /** The real actions: the router, the stores and the page. */
 export const siteActions: CommandActions = {
   go(path, hash) {
@@ -270,6 +328,9 @@ export const siteActions: CommandActions = {
     if (router.getLocation().view !== null) router.navigate({ view: null });
     proteinCommands.chooseProtein(id);
   },
+  viewEntry: (id) => showInViewer(id),
+  viewMode: () => openViewer(),
+  foldMode: () => leaveViewer(),
   togglePause: () => proteinCommands.togglePause(),
   unfold: () => proteinCommands.unfold(),
   refold: () => proteinCommands.refold(),
@@ -318,7 +379,8 @@ export function currentInput(): CommandInput {
       id: protein.proteinId,
       phase: protein.phase,
       paused: protein.paused,
-      live: protein.capability !== 'static' && protein.capability !== 'none' && protein.phase !== 'error',
+      // While the molecule viewer is shown the simulation waits out of sight: its commands would do nothing one can see.
+      live: protein.mode === 'fold' && protein.capability !== 'static' && protein.capability !== 'none' && protein.phase !== 'error',
       challengeOffered: protein.challengeOffered,
       challengeActive: protein.challenge.active,
     },
@@ -329,6 +391,7 @@ export function currentInput(): CommandInput {
     // On a wide screen the button is in the content column (also while that is hidden); on a phone it is only there while "More" is open.
     aboutSimulation: aboutSimulationButton(!(wide && sidebarsHidden)) !== null,
     singleKeys: shortcutSettings.getState().singleKeys,
+    viewer: { available: VIEW_MODE_AVAILABLE, shown: protein.mode === 'view' },
   };
 }
 
@@ -339,10 +402,10 @@ export function listCommands(): Command[] {
 
 /** The commands that match what was typed, best first. Nothing typed: all of them. */
 export function findCommands(query: string, commands: readonly Command[] = listCommands()): Command[] {
-  return find(query, commands);
+  return find(query, [...commands, ...typedCommands(query, commands)]);
 }
 
 /** What the window shows for what was typed: the rows under their group headings (see match.ts). */
 export function arrangeCommands(query: string, commands: readonly Command[] = listCommands()): ArrangedCommands {
-  return arrange(query, commands);
+  return arrange(query, [...commands, ...typedCommands(query, commands)]);
 }

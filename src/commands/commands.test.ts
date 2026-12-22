@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { fill, site, visibleItems, visibleSections, wording } from '../content';
 import { layoutCommands, layoutStore } from '../state/layoutStore';
+import type { GoModel } from '../simulation/types';
 import { proteinStore } from '../state/proteinStore';
 import { themeStore } from '../state/themeStore';
-import { COMMAND_GROUPS, arrangeCommands, buildCommands, findCommands, groupTitle, listCommands, siteActions } from './commands';
+import { COMMAND_GROUPS, arrangeCommands, buildCommands, findCommands, groupTitle, listCommands, siteActions, typedCommands } from './commands';
 import type { Command, CommandInput } from './commands';
 import { shortcutSettings } from './shortcuts';
-import { TEST_ITEMS, recordingActions, testInput } from './testInput';
+import { TEST_ITEMS, recordingActions, testInput, testItem } from './testInput';
 
 const words = wording.palette;
 
@@ -249,12 +250,97 @@ describe('the list of commands', () => {
     expect(shown).not.toContain('page:about#education');
     expect(shown.filter((id) => id.startsWith('item:'))).toEqual(['item:dystrophin']);
     expect(shown.filter((id) => id.startsWith('fold:'))).toEqual(['fold:1L2Y', 'fold:1UBQ']);
-    expect(shown.filter((id) => !/^(page|item|fold):/.test(id))).toEqual(['challenge', 'theme:dark', 'sidebars', 'cv']);
+    expect(shown.filter((id) => !/^(page|item|fold):/.test(id))).toEqual(['challenge', 'mode', 'theme:dark', 'sidebars', 'cv']);
+    // The structures to look at are found by typing, not listed up front.
+    expect(shown.some((id) => id.startsWith('view:'))).toBe(false);
     // Nothing featured: the newest items instead.
     const newest = arrangeCommands('', build({ featured: [] }).commands).rows;
     expect(ids(newest).filter((id) => id.startsWith('item:'))).toEqual(TEST_ITEMS.slice(0, 3).map((item) => `item:${item.slug}`));
     // In the dark, the suggestion is the light theme.
     expect(ids(arrangeCommands('', build({ theme: { choice: 'system', shown: 'dark' } }).commands).rows)).toContain('theme:light');
+  });
+});
+
+describe('the molecule viewer in the list of commands', () => {
+  it('offers every bundled protein and every item with a PDB id, once each', () => {
+    const items = [...TEST_ITEMS, testItem('haemoglobin', { title: 'Haemoglobin, briefly', pdbId: '4hhb' }), testItem('ubiquitin-again', { title: 'Ubiquitin again', pdbId: '1UBQ' })];
+    const { commands, log } = build({ items });
+    expect(ids(commands).filter((id) => id.startsWith('view:'))).toEqual(['view:1L2Y', 'view:1YRF', 'view:1UBQ', 'view:4HHB']);
+    expect(byId(commands, 'view:1UBQ')).toMatchObject({ title: fill(words.viewProtein, { protein: 'Ubiquitin' }), detail: '1UBQ', group: 'proteins' });
+    expect(byId(commands, 'view:4HHB')).toMatchObject({ title: fill(words.viewProtein, { protein: '4HHB' }), detail: 'Haemoglobin, briefly' });
+    byId(commands, 'view:4HHB')?.run();
+    byId(commands, 'view:1YRF')?.run();
+    expect(log).toEqual(['view 4HHB', 'view 1YRF']);
+    // Found by the id, by the protein's name and by the item's title.
+    expect(ids(findCommands('view ubiquitin', commands))[0]).toBe('view:1UBQ');
+    expect(ids(findCommands('4hhb', commands))).toContain('view:4HHB');
+    expect(ids(findCommands('haemoglobin', commands))).toContain('view:4HHB');
+  });
+
+  it('lists a protein that came from the viewer under its id once, with the words the list of proteins uses', () => {
+    // Such a protein has no everyday name: it is called by its PDB id, so the small detail must not be the id again.
+    const proteins = [...testInput().proteins, { id: '1CRN', name: '1CRN', n: 46, model: {} as GoModel }];
+    const { commands } = build({ proteins });
+    const fold = byId(commands, 'fold:1CRN');
+    expect(fold).toMatchObject({ title: fill(words.foldProtein, { protein: '1CRN' }), detail: '46 residues · from the viewer' });
+    expect(fold?.detail).not.toContain('1CRN');
+    // The row that shows it in the viewer again: the id is in the title, and nowhere else.
+    const view = byId(commands, 'view:1CRN');
+    expect(view?.title).toBe(fill(words.viewProtein, { protein: '1CRN' }));
+    expect(view?.detail).toBeUndefined();
+    // The proteins that come with the site keep their own detail.
+    expect(byId(commands, 'fold:1UBQ')?.detail).toBe(fill(wording.controls.proteinDetail, { id: '1UBQ', n: 76 }));
+    expect(byId(commands, 'view:1UBQ')?.detail).toBe('1UBQ');
+  });
+
+  it('switches between Fold mode and View mode: the one that is not showing is offered', () => {
+    const fold = build();
+    expect(byId(fold.commands, 'mode')?.title).toBe(words.viewMode);
+    byId(fold.commands, 'mode')?.run();
+    expect(fold.log).toEqual(['view-mode']);
+    const view = build({ viewer: { available: true, shown: true } });
+    expect(byId(view.commands, 'mode')?.title).toBe(words.foldMode);
+    byId(view.commands, 'mode')?.run();
+    expect(view.log).toEqual(['fold-mode']);
+  });
+
+  it('offers a typed PDB id, whatever entry it is', () => {
+    const { actions, log } = recordingActions();
+    const commands = buildCommands(testInput(), actions);
+    const typed = typedCommands(' 4hhb ', commands, actions, true);
+    expect(typed).toHaveLength(1);
+    expect(typed[0]).toMatchObject({ id: 'view:4HHB', title: fill(words.viewProtein, { protein: '4HHB' }), group: 'proteins' });
+    typed[0].run();
+    expect(log).toEqual(['view 4HHB']);
+    // An id that is in the list already is not offered twice.
+    expect(typedCommands('1ubq', commands, actions, true)).toEqual([]);
+    // Not an id: too long, too short, no digit in front, or a year.
+    for (const text of ['4HHBX', '4HH', 'HHB4', '2023', 'ubiquitin', '']) expect(typedCommands(text, commands, actions, true)).toEqual([]);
+    // And never when the site has no viewer.
+    expect(typedCommands('4HHB', commands, actions, false)).toEqual([]);
+  });
+
+  it('shows the typed id as the first row of the window', () => {
+    const { commands } = build();
+    const { rows, sections } = arrangeCommands('4hhb', commands);
+    expect(rows[0]?.id).toBe('view:4HHB');
+    expect(sections[0]?.group).toBe('proteins');
+    expect(findCommands('2023', commands)[0]?.id).toBe('item:nanosystems');
+  });
+
+  it('is left out entirely when the site has no viewer', () => {
+    const { commands } = build({ viewer: { available: false, shown: false } });
+    expect(ids(commands).some((id) => id.startsWith('view:') || id === 'mode')).toBe(false);
+  });
+
+  it('does not offer the simulation commands while the viewer is shown', () => {
+    proteinStore.setState({ mode: 'view', capability: 'webgl', phase: 'folded' });
+    const commands = listCommands();
+    for (const id of ['protein:pause', 'protein:unfold', 'protein:reset-view']) expect(ids(commands)).not.toContain(id);
+    expect(byId(commands, 'mode')?.title).toBe(words.foldMode);
+    proteinStore.setState({ mode: 'fold' });
+    expect(ids(listCommands())).toContain('protein:pause');
+    expect(byId(listCommands(), 'mode')?.title).toBe(words.viewMode);
   });
 });
 

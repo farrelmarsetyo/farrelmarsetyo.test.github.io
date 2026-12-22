@@ -63,6 +63,23 @@ export interface FoldableCheck {
   ok: boolean;
   /** Plain-language reason, present when ok is false. */
   reason?: string;
+  /**
+   * Which rule said no, present when ok is false, so the interface can use its
+   * own words (my-site/wording.yml) instead of `reason`.
+   */
+  code?: GoModelErrorCode;
+  /**
+   * For a CHAIN_BREAK where residues are missing: the residue numbers on either
+   * side of the hole (the last one before it and the first one after it), so
+   * the interface can say "residues 23 to 27 are missing".
+   */
+  gap?: ChainGap;
+}
+
+/** A hole in a chain: `after` is the number of the last residue before it, `before` the first one after it. */
+export interface ChainGap {
+  after: number;
+  before: number;
 }
 
 /* ---------------------------------------------------------------- helpers */
@@ -83,9 +100,40 @@ function findCa(r: ResidueInput): { x: number; y: number; z: number } | null {
   return null;
 }
 
+/**
+ * Residues at the two ends of a chain whose C-alpha atom is not in the file.
+ * Crystal structures often end in a residue of which only a few atoms could
+ * be seen (1TEN starts with an arginine that has no C-alpha). Such a residue
+ * cannot be a bead, and nothing is attached beyond it, so the chain simply
+ * starts (or ends) at the first residue that can be traced. A residue without
+ * a C-alpha INSIDE the chain is another matter: that is a hole, and it is
+ * reported (MISSING_CA), never skipped.
+ */
+export function trimUntracedEnds(residues: ResidueInput[]): { residues: ResidueInput[]; start: ResidueInput[]; end: ResidueInput[] } {
+  let from = 0;
+  let to = residues.length;
+  while (from < to && findCa(residues[from]) === null) from++;
+  while (to > from && findCa(residues[to - 1]) === null) to--;
+  if (from === 0 && to === residues.length) return { residues, start: [], end: [] };
+  // Nothing in the chain can be traced: left as it is, so the message names the first residue.
+  if (from === to) return { residues, start: [], end: [] };
+  return { residues: residues.slice(from, to), start: residues.slice(0, from), end: residues.slice(to) };
+}
+
+/** One sentence for the model's notes about the ends that were left out; '' if none were. */
+export function describeTrimmedEnds(trimmed: { start: ResidueInput[]; end: ResidueInput[] }): string {
+  const left = [...trimmed.start, ...trimmed.end];
+  if (left.length === 0) return '';
+  const names = left.map((r) => `${r.name} ${r.resSeq}${r.iCode}`).join(', ');
+  return left.length === 1
+    ? `The residue ${names} at the end of the chain has no C-alpha atom in the file, so the model leaves it out.`
+    : `${left.length} residues at the ends of the chain (${names}) have no C-alpha atom in the file, so the model leaves them out.`;
+}
+
 interface ChainProblem {
   code: GoModelErrorCode;
   message: string;
+  gap?: ChainGap;
 }
 
 /** Checks that the residues form one unbroken chain that can be traced through its C-alpha atoms. */
@@ -128,6 +176,7 @@ function findChainProblem(residues: ResidueInput[]): ChainProblem | null {
             `There is a gap in the chain between residue ${before.resSeq}${before.iCode} (${before.name}) and ` +
             `residue ${r.resSeq}${r.iCode} (${r.name}): their C-alpha atoms are ${d.toFixed(1)} Å apart, ` +
             `but neighbours should be about 3.8 Å apart. Some residues are probably missing from the file.`,
+          gap: { after: before.resSeq, before: r.resSeq },
         };
       }
       if (d < MIN_CA_CA) {
@@ -150,19 +199,26 @@ function findChainProblem(residues: ResidueInput[]): ChainProblem | null {
  * Can this chain be folded on the site? One unbroken protein chain of at
  * most 120 residues. Gates the "Fold this one" button.
  */
-export function checkFoldable(residues: ResidueInput[]): FoldableCheck {
+export function checkFoldable(all: ResidueInput[]): FoldableCheck {
+  // The same residues buildGoModel() will use: ends that cannot be traced are not part of the model.
+  const { residues } = trimUntracedEnds(all);
   if (residues.length > MAX_FOLDABLE_RESIDUES) {
     return {
       ok: false,
+      code: 'TOO_MANY_RESIDUES',
       reason:
         `This chain has ${residues.length} residues. Only chains of up to ${MAX_FOLDABLE_RESIDUES} residues ` +
         `can be folded here, because larger ones are too slow to simulate in a browser.`,
     };
   }
   const problem = findChainProblem(residues);
-  if (problem !== null) return { ok: false, reason: problem.message };
+  if (problem !== null) {
+    const no: FoldableCheck = { ok: false, code: problem.code, reason: problem.message };
+    if (problem.gap !== undefined) no.gap = problem.gap;
+    return no;
+  }
   if (computeContacts(residues).length === 0) {
-    return { ok: false, reason: NO_CONTACTS_MESSAGE };
+    return { ok: false, code: 'NO_CONTACTS', reason: NO_CONTACTS_MESSAGE };
   }
   return { ok: true };
 }
@@ -173,10 +229,11 @@ export function checkFoldable(residues: ResidueInput[]): FoldableCheck {
  */
 export function checkFoldableChains(chains: { id: string; residues: ResidueInput[] }[]): FoldableCheck {
   const protein = chains.filter((c) => c.residues.length > 0);
-  if (protein.length === 0) return { ok: false, reason: 'No protein chain was found in this file.' };
+  if (protein.length === 0) return { ok: false, code: 'NO_PROTEIN', reason: 'No protein chain was found in this file.' };
   if (protein.length > 1) {
     return {
       ok: false,
+      code: 'MULTIPLE_CHAINS',
       reason:
         `This file contains ${protein.length} protein chains (${protein.map((c) => c.id).join(', ')}). ` +
         `Only a single chain can be folded here.`,
@@ -475,9 +532,11 @@ export function secondaryStructureAgreement(a: string, b: string): number {
  *  - tMelt rises with the number of native contacts per residue, roughly
  *    linearly over the range measured: tMelt = 0.69 + 0.147 x contacts/residue,
  *    kept within 0.6 .. 1.15.
- *  - tNative = 0.45 tMelt. Measured: mean Q 0.98-0.99 and no unfolding at
- *    0.36-0.51 tMelt for the four proteins.
- *  - tFold = 0.8 tMelt. The bundled proteins use 0.54 (1L2Y), 0.75 (1YRF),
+ *  - tNative = 0.45 tMelt, less for a protein with few contacts (below).
+ *    Measured: mean Q 0.98-0.99 and no unfolding at 0.36-0.51 tMelt for the
+ *    four proteins.
+ *  - tFold = 0.8 tMelt, less for a protein with few contacts (below). The
+ *    bundled proteins use 0.54 (1L2Y), 0.75 (1YRF),
  *    0.86 (1PGB) and 0.85 (1UBQ) tMelt. Colder is faster for the small ones
  *    but leaves more chains almost-but-not-quite folded when they are cooled
  *    (villin: 15 % of runs failed the schedule's check at 0.59 tMelt against
@@ -488,7 +547,23 @@ export function secondaryStructureAgreement(a: string, b: string): number {
  *    10 % of runs at 0.66-0.76 tMelt against 0 of 120 at 0.86 tMelt. For an
  *    unknown protein the safe side is high. What is left is caught by the fold
  *    schedule's check (worker/schedule.ts), which warms or melts such a chain
- *    and folds it again.
+ *    and folds it again. Warmer than 0.8 was tried for the large ones
+ *    (0.85 tMelt, 12 entries of 56 to 107 residues, calibration/README.md): no
+ *    more runs folded and the typical fold got up to 1.6 times longer.
+ *  - Few contacts (fewer than about 60): both ratios go down with the number
+ *    of native contacts C, along the straight line through the two small
+ *    bundled proteins, which were measured:
+ *        tNative / tMelt = 0.31 + 0.0023 C   (1L2Y, C = 20: 0.357; 1YRF, C = 52: 0.430)
+ *        tFold   / tMelt = 0.40 + 0.0070 C   (1L2Y: 0.536; 1YRF: 0.753)
+ *    kept within 0.36 .. 0.45 and 0.55 .. 0.80. A chain held together by a
+ *    few dozen contacts melts over a wide range of temperature, so at the
+ *    same fraction of tMelt it is less folded than a large one: at 0.45 tMelt
+ *    the native state of a 20-residue protein averaged only Q 0.97, right at
+ *    the limit that counts as folded, and its fold runs kept failing the
+ *    check. The rule looks at nothing but C. It was checked on six small
+ *    proteins that are not bundled (1E0L 1FME 1PSV 1VII 2JOF 2PDD; with the
+ *    two bundled ones 80 of 80 runs native, against 75 of 80 before) in
+ *    calibration/foldthisone.ts.
  *  - tUnfold = 1.5 tMelt. Measured: all four unfold (Q < 0.3) within a few
  *    thousand steps at 1.4-1.7 tMelt.
  *  - dt = 0.02 τ and friction = 0.1 /τ are the same for every protein: the
@@ -499,9 +574,10 @@ export function secondaryStructureAgreement(a: string, b: string): number {
  *    gives 6,000 / 18,400 / 47,000 / 86,600 steps against a measured 5,800 /
  *    12,000 / 78,000 / 88,000.
  *
- * calibration/heldout.ts checks this estimate on proteins it was not fitted to
- * (15 other PDB entries of 20 to 107 residues, helical, sheet and mixed); the
- * outcome is in calibration/README.md. Two of them (1CRN, 1SHG) are also an
+ * calibration/heldout.ts and calibration/foldthisone.ts check this estimate on
+ * proteins it was not fitted to (31 PDB entries of 20 to 107 residues, helical,
+ * sheet and mixed, 27 of them not bundled); the outcome, with the proteins
+ * that do not fold reliably, is in calibration/README.md. Two of them (1CRN, 1SHG) are also an
  * automated test, calibration/heldout.test.ts.
  */
 export function estimateCalibration(model: Pick<GoModel, 'n' | 'contacts'>): Calibration {
@@ -509,11 +585,16 @@ export function estimateCalibration(model: Pick<GoModel, 'n' | 'contacts'>): Cal
   const contactsPerResidue = model.contacts.length / 2 / n;
   const tMelt = Math.min(Math.max(0.69 + 0.147 * contactsPerResidue, 0.6), 1.15);
   const round = (x: number): number => Math.round(x * 1000) / 1000;
+  const within = (x: number, low: number, high: number): number => Math.min(Math.max(x, low), high);
+  // Few contacts: a broad melting transition, so a lower share of tMelt (see the comment above).
+  const contacts = model.contacts.length / 2;
+  const nativeShare = within(0.31 + 0.0023 * contacts, 0.36, 0.45);
+  const foldShare = within(0.4 + 0.007 * contacts, 0.55, 0.8);
   return {
     dt: 0.02,
     friction: 0.1,
-    tNative: round(0.45 * tMelt),
-    tFold: round(0.8 * tMelt),
+    tNative: round(nativeShare * tMelt),
+    tFold: round(foldShare * tMelt),
     tMelt: round(tMelt),
     tUnfold: round(1.5 * tMelt),
     foldSteps: Math.round((15 * n * n) / 100) * 100,
@@ -526,7 +607,8 @@ export function estimateCalibration(model: Pick<GoModel, 'n' | 'contacts'>): Cal
  * Builds the Gō model for one protein chain.
  * Throws a GoModelError with a plain-language message if the chain cannot be used.
  */
-export function buildGoModel(residues: ResidueInput[], meta: GoModelMeta): GoModel {
+export function buildGoModel(all: ResidueInput[], meta: GoModelMeta): GoModel {
+  const { residues } = trimUntracedEnds(all);
   const problem = findChainProblem(residues);
   if (problem !== null) throw new GoModelError(problem.code, problem.message);
 

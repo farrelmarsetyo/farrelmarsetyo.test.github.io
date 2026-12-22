@@ -4,7 +4,8 @@
  * Farrel: you do not need to open this folder.
  *
  *   router.navigate({ path: item.path })        go to an item (adds a step to the browser's Back button)
- *   router.navigate({ view: '1UBQ' })           same page, open the molecule viewer
+ *   router.navigate({ view: '1UBQ' })           same page, open the molecule viewer on that PDB entry
+ *   router.navigate({ view: '' })               same page, open the molecule viewer with nothing in it yet
  *   router.navigate({ view: null })             same page, back to Fold mode
  *   router.back('/igem')                        one step back; if the visitor arrived here directly, go to /igem instead
  *   useLocation()                               in React: the current SiteLocation (see RouterProvider.tsx)
@@ -22,7 +23,7 @@ export const routes = createRoutes(site, import.meta.env.BASE_URL);
 export interface NavigateTarget {
   /** Content form ("/igem/igem-2025"). Left out: stay on the page that is open. */
   path?: string;
-  /** A PDB id opens the molecule viewer, null closes it. Left out: keep what it is now. */
+  /** A PDB id opens the molecule viewer on that entry, '' opens it empty, null closes it. Left out: keep what it is now. */
   view?: string | null;
   /** A heading on the page. Left out: none. */
   hash?: string;

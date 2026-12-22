@@ -9,11 +9,13 @@
 import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { App } from './App';
+import { peekMoleculeViewer } from './parts/MoleculeView/MoleculeView';
 import { peekProteinStage } from './parts/ProteinStage/ProteinStage';
 import { router, routes } from './routing';
 import { layoutCommands, layoutStore } from './state/layoutStore';
 import { proteinCommands, proteinStore } from './state/proteinStore';
 import { themeCommands, themeStore } from './state/themeStore';
+import { viewerCommands, viewerStore, viewerUiStore } from './state/viewerStore';
 
 // What the automatic browser checks read and drive. The site itself never uses
 // it, and visitors do not get it: it is there while developing (npm run dev)
@@ -30,11 +32,15 @@ declare global {
       router: typeof router;
       routes: typeof routes;
       stage: typeof peekProteinStage;
+      viewer: typeof viewerStore;
+      viewerUi: typeof viewerUiStore;
+      viewerCommands: typeof viewerCommands;
+      moleculeViewer: typeof peekMoleculeViewer;
     };
   }
 }
 if (import.meta.env.DEV || new URLSearchParams(window.location.search).has('debug')) {
-  window.siteDebug = { protein: proteinStore, proteinCommands, layout: layoutStore, layoutCommands, theme: themeStore, themeCommands, router, routes, stage: peekProteinStage };
+  window.siteDebug = { protein: proteinStore, proteinCommands, layout: layoutStore, layoutCommands, theme: themeStore, themeCommands, router, routes, stage: peekProteinStage, viewer: viewerStore, viewerUi: viewerUiStore, viewerCommands, moleculeViewer: peekMoleculeViewer };
 }
 
 const root = document.getElementById('root');
@@ -42,6 +48,9 @@ if (root) {
   themeCommands.start();
   layoutCommands.start();
   router.start();
+  // The address may ask for the molecule viewer. Known here, before anything is drawn,
+  // so the folding simulation is not started only to be put away at once.
+  proteinStore.setState({ mode: router.getLocation().view === null ? 'fold' : 'view' });
   const { route, view, hash } = router.getLocation();
   if (root.childElementCount > 0) {
     // Prerendered: the first render must equal the HTML that was written for this

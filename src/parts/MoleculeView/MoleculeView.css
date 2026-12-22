@@ -1,0 +1,269 @@
+/* MoleculeView: the molecule viewer in the middle of the site.
+   Colours, typeface and sizes come from the shared variables
+   (my-site/settings.yml). The 3D picture's own background is --bg; the
+   residue under the pointer is tinted and outlined in --accent: the viewer
+   reads both from here.
+   Safe to change: gaps, sizes and where the texts sit. */
+
+.molecule-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.molecule-view[hidden] {
+  display: none;
+}
+
+/* The 3D picture fills the whole area. The viewer handles touch on it itself:
+   one finger turns, two fingers zoom, and the page behind never moves. */
+.molecule-view__host {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.molecule-view__host:active {
+  cursor: grabbing;
+}
+
+/* Fingers on the picture turn and zoom the structure; they never scroll or zoom the page. */
+.molecule-view__host canvas {
+  touch-action: none;
+}
+
+/* Nothing to turn while there is no structure. */
+.molecule-view:not([data-status='ready']) .molecule-view__host {
+  cursor: default;
+}
+
+/* The keyboard is on the structure: a frame inside its edge (drawn above the picture). */
+.molecule-view__host:focus-visible::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 2px solid var(--accent);
+  content: '';
+  pointer-events: none;
+}
+
+/* ---- the entry, in the top left corner ---- */
+
+.molecule-view__entry {
+  position: absolute;
+  top: var(--space-4);
+  /* The strips under the lines are a little wider than the words: the words themselves start at the usual margin. */
+  left: calc(var(--space-4) - var(--space-1));
+  right: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-size: var(--text-small);
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  /* The texts lie over the structure: the pointer goes through to it (the link excepted). */
+  pointer-events: none;
+}
+
+/* Each line stands on a strip of the page colour, so it stays readable when the structure passes under it.
+   The strip is solid: a see-through one let a dark structure pull the grey line below the contrast it needs. */
+.molecule-view__entry > * {
+  max-width: min(52ch, 100%);
+  margin: 0;
+  padding: 0 var(--space-1);
+  background: var(--bg);
+}
+
+/* The first lines share their height with the Fold / View switch in the other corner: they stop short of it. */
+.molecule-view__entry > :nth-child(-n + 2) {
+  max-width: min(52ch, 100% - 152px);
+}
+
+.molecule-view__id {
+  color: var(--text);
+  font-weight: 700;
+  pointer-events: auto;
+}
+
+a.molecule-view__id {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+/* Wide screens show the link's full words; the bare id is for phones (see below). */
+.molecule-view__link-id {
+  display: none;
+}
+
+a.molecule-view__id:hover,
+.molecule-view__link:hover {
+  color: var(--accent);
+}
+
+.molecule-view__sign {
+  margin-left: 0.4em;
+}
+
+/* The entry's own title, as the Protein Data Bank has it. Long ones are cut after three lines. */
+.molecule-view__title {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.molecule-view__facts {
+  color: var(--muted);
+}
+
+.molecule-view__hovered {
+  color: var(--text);
+}
+
+/* "Working…" while a new drawing style is worked out or a picture is made: the last line under the entry. */
+.molecule-view__working {
+  color: var(--muted);
+}
+
+/* ---- the bottom left corner (wide screens): "Fold this one" or why not, and notes about the drawing ---- */
+
+.molecule-view__corner {
+  position: absolute;
+  bottom: var(--space-4);
+  left: calc(var(--space-4) - var(--space-1));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: min(46ch, 100% - 2 * var(--space-4));
+  /* It lies over the structure: the pointer goes through to it, except on the buttons. */
+  pointer-events: none;
+}
+
+.molecule-view__corner:empty {
+  display: none;
+}
+
+/* The same solid strip as the entry's lines. */
+.molecule-view__corner .viewer-controls__note {
+  padding: 0 var(--space-1);
+  background: var(--bg);
+}
+
+.molecule-view__corner .viewer-controls__fold {
+  align-items: flex-start;
+}
+
+.molecule-view__corner .viewer-controls__button {
+  margin-left: var(--space-1);
+  padding: 0 var(--space-3);
+  pointer-events: auto;
+}
+
+/* ---- loading, empty and error: one message in the middle ---- */
+
+.molecule-view__status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6) var(--space-4);
+  pointer-events: none;
+}
+
+.molecule-view__message {
+  max-width: 44ch;
+  margin: 0;
+  /* On the page colour: a structure that is already half drawn behind "Drawing…" does not make it unreadable. */
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg);
+  color: var(--muted);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.molecule-view__message p {
+  margin: 0;
+}
+
+/* Something went wrong: the same quiet text, in the text colour, with the ways forward under it. */
+.molecule-view__message--error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text);
+  pointer-events: auto;
+}
+
+.molecule-view__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.molecule-view__link {
+  color: var(--text);
+}
+
+/* ---- phones ---- */
+
+@media (width < 1100px) {
+  /* Clear of a notch or a rounded corner. */
+  .molecule-view__entry {
+    top: max(var(--space-3), env(safe-area-inset-top, 0px));
+    left: calc(max(var(--space-3), env(safe-area-inset-left, 0px)) - var(--space-1));
+    right: max(var(--space-3), env(safe-area-inset-right, 0px));
+  }
+
+  /* The link is the bare id here (its full words are still read out), so it stays on one line beside the
+     switch. With the title cut to two lines, those are the lines level with the switch; the numbers under
+     them have the whole width. */
+  .molecule-view__entry > :nth-child(-n + 2) {
+    max-width: calc(100% - 132px);
+  }
+
+  .molecule-view__link-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .molecule-view__link-id {
+    display: inline;
+  }
+
+  .molecule-view__title {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  /* "Fold this one" and the notes are behind "More" in the bar here. */
+  .molecule-view__corner {
+    display: none;
+  }
+
+  .molecule-view__status {
+    padding: var(--space-6) var(--space-3);
+  }
+
+  /* Buttons under a message: tall enough for a finger. */
+  .molecule-view__actions .ui-button {
+    min-height: var(--touch-height);
+  }
+}

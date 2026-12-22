@@ -24,10 +24,10 @@ role: TODO
 # (for example: gel-photo.jpg). Any size is fine.
 image: TODO
 
-# Optional: the four-character PDB id of a protein that belongs to this
-# item (for example 1UBQ). Delete the line if there is none.
-# (Not on the site yet: the item gets a "Show structure" button once the
-# molecule viewer is built. Until then this line shows nothing.)
+# Optional: the four-character PDB id of a protein structure that belongs
+# to this item (for example 1UBQ, from rcsb.org). The item's page then gets
+# a "Show structure" button that opens it in the middle of the site.
+# Delete the line if there is none.
 pdbId: TODO
 
 # Links shown on the item's page. Left of the colon: the word people see.

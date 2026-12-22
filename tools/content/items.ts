@@ -2,6 +2,7 @@
 // the text. Used for projects, publications, talks, awards and the pages.
 
 import { ITEM_TYPES } from '../../src/content/types.ts';
+import { parsePdbId, pickPdbId } from '../../src/viewer/pdbId.ts';
 import type { ItemDate, ItemType, SiteLink } from '../../src/content/types.ts';
 import { parseDate } from './dates.ts';
 import type { Wording } from './defaults.ts';
@@ -303,10 +304,17 @@ export function readItem(
   let pdbId: string | null = null;
   const pdbField = textField(entries, 'pdbId', msgs, 'warning');
   if (pdbField.state === 'ok') {
-    if (/^[0-9][A-Za-z0-9]{3}$/.test(pdbField.value)) pdbId = pdbField.value.toUpperCase();
+    // The same rule as the molecule viewer's own id field (src/viewer/pdbId.ts).
+    const entry = parsePdbId(pdbField.value);
+    if (entry) pdbId = entry.id;
     else {
+      const button = ctx.wording.content.showStructure;
+      // The address of the entry's page, or the name of its file, was pasted: the id can be read from it.
+      const meant = pickPdbId(pdbField.value);
       msgs.warning(
-        `the pdbId "${pdbField.value}" isn't a PDB id. A PDB id has exactly 4 characters, a digit followed by three letters or digits, like 1UBQ. Leaving the "show structure" button off for now.`,
+        meant
+          ? `the pdbId "${pdbField.value}" is more than the id. Write only the id: pdbId: ${meant.id}. Leaving the "${button}" button off for now.`
+          : `the pdbId "${pdbField.value}" isn't a PDB id. A PDB id has exactly 4 characters, a digit followed by three letters or digits, like 1UBQ. Leaving the "${button}" button off for now.`,
         pdbField.line,
       );
     }

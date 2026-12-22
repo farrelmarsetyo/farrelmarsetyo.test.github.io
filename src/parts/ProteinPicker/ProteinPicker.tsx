@@ -1,15 +1,19 @@
 // ProteinPicker: the button that shows which protein is folding and, when
-// pressed, the list of the bundled proteins to choose from (name, PDB id,
-// number of residues).
+// pressed, the list of proteins to choose from (name, PDB id, number of
+// residues): the bundled ones, and after them any structure the visitor
+// brought over from the molecule viewer with "Fold this one" during this
+// visit (shown with the title of its PDB entry; forgotten on reload).
 // Safe to change: the look in ProteinPicker.css. The wording is in
-// my-site/wording.yml (controls); the list of proteins comes from the bundled
-// structures (npm run structures), not from this file.
+// my-site/wording.yml (controls; the line for a protein from the viewer is
+// "from-viewer-detail" in the group viewer); the list of proteins comes from
+// the bundled structures (npm run structures), not from this file.
 // Keyboard: Enter, Space or an arrow key opens the list; arrows, Home, End or
 // typing a name move through it; Enter or Space chooses; Escape closes.
 import { useEffect, useId, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
+import { fromViewerDetail } from '../../content/customFoldWording';
 import { fillWording, foldWording } from '../../content/foldWording';
-import { proteinCommands } from '../../state/proteinStore';
+import { isCustomProtein, proteinCommands } from '../../state/proteinStore';
 import { useProteinStore } from '../../state/useProteinStore';
 import './ProteinPicker.css';
 
@@ -123,7 +127,13 @@ export function ProteinPicker({ compact = false, placement = 'up', onOpen }: Pro
   };
 
   // What a screen reader says for the button. It starts with the words the button shows, so that voice control finds it.
-  const spokenName = selected ? fillWording(foldWording.controls.proteinShown, { name: selected.name, id: selected.id, n: selected.n }) : foldWording.controls.protein;
+  // A protein from the molecule viewer is listed under its PDB id: that id is shown and said once, not twice.
+  const namedById = selected !== undefined && selected.name === selected.id;
+  const spokenName = selected
+    ? fillWording(foldWording.controls.proteinShown, { name: namedById ? '' : selected.name, id: selected.id, n: selected.n })
+        .replace(/\s+/g, ' ')
+        .trim()
+    : foldWording.controls.protein;
   const rootClass = `protein-picker protein-picker--${placement}${compact ? ' protein-picker--compact' : ''}`;
 
   return (
@@ -140,7 +150,7 @@ export function ProteinPicker({ compact = false, placement = 'up', onOpen }: Pro
         onKeyDown={onButtonKeyDown}
       >
         {compact ? null : <span className="protein-picker__name">{selected?.name}</span>}
-        <span className="protein-picker__id">{selected?.id}</span>
+        {namedById && !compact ? null : <span className="protein-picker__id">{selected?.id}</span>}
         <span className="protein-picker__caret" aria-hidden="true" />
       </button>
       {open ? (
@@ -160,7 +170,7 @@ export function ProteinPicker({ compact = false, placement = 'up', onOpen }: Pro
         >
           {proteins.map((protein, index) => (
             <li
-              className={index === active ? 'protein-picker__option protein-picker__option--active' : 'protein-picker__option'}
+              className={`protein-picker__option${index === active ? ' protein-picker__option--active' : ''}${isCustomProtein(protein) ? ' protein-picker__option--from-viewer' : ''}`}
               key={protein.id}
               id={optionId(index)}
               role="option"
@@ -169,7 +179,9 @@ export function ProteinPicker({ compact = false, placement = 'up', onOpen }: Pro
               onPointerMove={() => setActive(index)}
             >
               <span className="protein-picker__name">{protein.name}</span>
-              <span className="protein-picker__detail">{fillWording(foldWording.controls.proteinDetail, { id: protein.id, n: protein.n })}</span>
+              <span className="protein-picker__detail">
+                {isCustomProtein(protein) ? fromViewerDetail(protein.id, protein.n) : fillWording(foldWording.controls.proteinDetail, { id: protein.id, n: protein.n })}
+              </span>
             </li>
           ))}
         </ul>

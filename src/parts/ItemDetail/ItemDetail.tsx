@@ -2,8 +2,8 @@
 // column. A Back link stays at the top. Under it: the kind and date, the
 // title, the summary, the picture, the facts (role, authors, where it was
 // published), the text, and the links. Whatever the item's file leaves out is
-// simply not shown. An item with a PDB id will also offer "Show structure"
-// once the molecule viewer exists (src/routing/viewMode.ts switches it on).
+// simply not shown. An item with a PDB id ("pdbId:" in its file) also offers
+// "Show structure": it opens that entry in the molecule viewer in the middle.
 // Safe to change: the look in ItemDetail.css. Labels are in
 // my-site/wording.yml (content); the item's own words are in its file in my-site/.
 import { useId } from 'react';
@@ -30,7 +30,7 @@ export function factsOf(item: SiteItem): [label: string, value: string][] {
 
 export interface ItemDetailProps {
   item: SiteItem;
-  /** Offer "Show structure" for an item with a PDB id. Default: only once the molecule viewer is on the site. */
+  /** Offer "Show structure" for an item with a PDB id. Default: yes, as long as the molecule viewer is on the site. */
   structureButton?: boolean;
 }
 

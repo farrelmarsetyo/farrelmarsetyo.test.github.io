@@ -91,6 +91,7 @@ export function testInput(more: Partial<CommandInput> = {}): CommandInput {
     contentSearch: true,
     aboutSimulation: true,
     singleKeys: true,
+    viewer: { available: true, shown: false },
     ...more,
   };
 }
@@ -106,6 +107,9 @@ export function recordingActions(): { actions: CommandActions; log: string[] } {
   const actions: CommandActions = {
     go: (path, hash) => note('go')(path, hash === undefined ? undefined : `#${hash}`),
     foldProtein: note('fold'),
+    viewEntry: note('view'),
+    viewMode: note('view-mode'),
+    foldMode: note('fold-mode'),
     togglePause: note('pause'),
     unfold: note('unfold'),
     refold: note('refold'),

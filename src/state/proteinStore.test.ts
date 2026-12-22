@@ -41,6 +41,10 @@ function recorder(): { calls: string[]; commands: ProteinCommands } {
     startChallenge: () => calls.push('startChallenge'),
     stopChallenge: () => calls.push('stopChallenge'),
     playFolding: () => calls.push('playFolding'),
+    loadCustom: (model) => {
+      calls.push(`loadCustom ${model.id}`);
+      return Promise.resolve(true);
+    },
   };
   return { calls, commands };
 }

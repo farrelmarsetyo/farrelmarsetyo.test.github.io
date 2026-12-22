@@ -147,3 +147,8 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+
+/* Under a structure from the molecule viewer: its settings are estimates (and, for a few, the model is a residue shorter than the entry). Said in the full text colour, so it is not missed. */
+.about-simulation__sources .about-simulation__estimated {
+  color: var(--text);
+}

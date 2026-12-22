@@ -8,6 +8,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { SECTION_IDS, SECTION_OF_TYPE } from '../../src/content/types.ts';
+import { parsePdbId } from '../../src/viewer/pdbId.ts';
 import type {
   AboutPage,
   MenuSection,
@@ -507,9 +508,19 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
       // Left as typed.
     }
     if (path === '') path = '/';
-    // /view/1UBQ/ opens the start page with the molecule viewer.
-    if (/^\/view\/[^/]+$/.test(path)) continue;
     const msgs = new MessageList(messages, link.file);
+    // A link can open the molecule viewer: /view/1UBQ/, or ?view=1UBQ on any page. The id in it is
+    // checked by the viewer's own rule, so that a slip is found here and not by a visitor.
+    const viewPath = /^\/view\/([^/]+)$/.exec(path);
+    const viewId = viewPath ? viewPath[1] : new URLSearchParams(beforeHash.split('?')[1] ?? '').get('view');
+    if (viewId !== null && viewId !== '' && parsePdbId(viewId) === null) {
+      msgs.warning(
+        `the text links to ${link.href}, but "${viewId}" isn't a PDB id, so the molecule viewer will say it cannot use it. A PDB id has 4 characters and starts with a digit: write the link like /view/1UBQ/.`,
+        link.line,
+      );
+    }
+    // /view/1UBQ/ opens the start page with the molecule viewer; /view/ on its own opens the viewer empty.
+    if (viewPath || path === '/view') continue;
     const anchors = knownPaths.get(path);
     if (anchors === undefined) {
       const guess = closest(path, [...knownPaths.keys()]);

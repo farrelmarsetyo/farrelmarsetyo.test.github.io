@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { site } from '../content';
-import { cleanPath, cleanViewId, createRoutes, isPdbId } from './routes';
+import { EMPTY_VIEW, cleanPath, cleanViewId, createRoutes, isPdbId } from './routes';
 import type { Routes } from './routes';
 
 /** A small site of its own, so the tests do not depend on what is in my-site/ today. */
@@ -22,7 +22,10 @@ const content = {
     { slug: 'crispr screen', section: 'research', title: 'A CRISPR screen', path: '/research/crispr screen' },
     { slug: 'hidden-paper', section: 'publications', title: 'A paper', path: '/publications/hidden-paper' },
   ],
-  wording: { content: { browserTitle: '{page} | {name}', pageNotFound: 'Page not found' } },
+  wording: {
+    content: { browserTitle: '{page} | {name}', pageNotFound: 'Page not found' },
+    viewer: { title: 'Molecule viewer', browserTitle: '{id} in the viewer' },
+  },
 } as const satisfies Parameters<typeof createRoutes>[0];
 
 const routesAt = (base: string): Routes => createRoutes(content, base);
@@ -45,6 +48,10 @@ describe('small helpers', () => {
     expect(cleanViewId(null)).toBeNull();
     expect(cleanViewId('1ub<script>')).toBeNull();
     expect(cleanViewId('x'.repeat(40))).toBeNull();
+    // The whole address of an entry, or a file name, pasted where an id was meant.
+    expect(cleanViewId('https://www.rcsb.org/structure/1ubq')).toBe('1UBQ');
+    expect(cleanViewId('1ubq.cif')).toBe('1UBQ');
+    expect(cleanViewId('https://example.com/2024/')).toBeNull();
     expect(isPdbId('1UBQ')).toBe(true);
     expect(isPdbId('UBQ1')).toBe(false);
     expect(isPdbId('1UBQX')).toBe(false);
@@ -98,7 +105,7 @@ describe.each(['/', '/farrel-site/'])('routes under base %s', (base) => {
   });
 
   it('answers "not found" for unknown addresses, hidden sections and their items', () => {
-    for (const path of ['/nowhere', '/igem/igem-1999', '/publications', '/publications/hidden-paper', '/contact', '/talks-and-awards', '/view', '/view/']) {
+    for (const path of ['/nowhere', '/igem/igem-1999', '/publications', '/publications/hidden-paper', '/contact', '/talks-and-awards', '/viewer', '/view/1UBQ/more']) {
       const place = routes.parse(`${bare}${path}/`);
       expect(place.route).toEqual({ kind: 'not-found', path: cleanPath(path) });
     }
@@ -113,11 +120,29 @@ describe.each(['/', '/farrel-site/'])('routes under base %s', (base) => {
     expect(routes.parse(`${bare}/view/1ubq/`)).toEqual({ route: { kind: 'home', path: '/' }, view: '1UBQ', hash: '' });
     // Written back in the usual form.
     expect(routes.hrefFor({ path: '/', view: routes.parse(`${bare}/view/1ubq/`).view })).toBe(`${bare}/?view=1UBQ`);
-    // Something that cannot be an id at all is dropped; an id that merely looks wrong is kept for the viewer to explain.
-    expect(routes.parse(`${bare}/`, '?view=').view).toBeNull();
-    expect(routes.parse(`${bare}/`, '?view=%3Cb%3E').view).toBeNull();
+    // An id that merely looks wrong is kept for the viewer to explain.
     expect(routes.parse(`${bare}/`, '?view=ABCDE').view).toBe('ABCDE');
     expect(routes.parse(`${bare}/`, '?other=1').view).toBeNull();
+  });
+
+  it('reads ?view with nothing after it, and /view/, as the viewer waiting for an id', () => {
+    for (const search of ['?view', '?view=', '?view=%20']) {
+      expect(routes.parse(`${bare}/`, search)).toEqual({ route: { kind: 'home', path: '/' }, view: EMPTY_VIEW, hash: '' });
+    }
+    expect(routes.parse(`${bare}/igem/`, '?view').view).toBe(EMPTY_VIEW);
+    expect(routes.parse(`${bare}/view`)).toEqual({ route: { kind: 'home', path: '/' }, view: EMPTY_VIEW, hash: '' });
+    expect(routes.parse(`${bare}/view/`)).toEqual({ route: { kind: 'home', path: '/' }, view: EMPTY_VIEW, hash: '' });
+    // Something that cannot be an id at all is never written back into an address: the empty viewer explains what an id is.
+    expect(routes.parse(`${bare}/`, '?view=%3Cb%3E').view).toBe(EMPTY_VIEW);
+    expect(routes.parse(`${bare}/view/%3Cb%3E/`).view).toBe(EMPTY_VIEW);
+    expect(routes.parse(`${bare}/view/`, '?view=1ubq').view).toBe('1UBQ');
+    // Written back in one form, and read back as the same thing.
+    expect(routes.hrefFor({ path: '/', view: EMPTY_VIEW })).toBe(`${bare}/?view`);
+    expect(routes.hrefFor({ path: '/igem', view: EMPTY_VIEW, hash: 'top' })).toBe(`${bare}/igem/?view#top`);
+    expect(routes.parseSitePath('/igem/?view#top')).toMatchObject({ route: { kind: 'section' }, view: EMPTY_VIEW, hash: 'top' });
+    expect(routes.hrefFor({ path: '/', view: null })).toBe(`${bare}/`);
+    // A link target with an id that cannot be written is a link without the viewer.
+    expect(routes.hrefFor({ path: '/', view: '<b>' })).toBe(`${bare}/`);
   });
 
   it('names the browser tab after the page', () => {
@@ -126,6 +151,18 @@ describe.each(['/', '/farrel-site/'])('routes under base %s', (base) => {
     expect(routes.titleFor(routes.parse(`${bare}/igem/igem-2025/`))).toBe('iGEM 2025 | Ada Example');
     expect(routes.titleFor(routes.parse(`${bare}/about/`))).toBe('About me | Ada Example');
     expect(routes.titleFor(routes.parse(`${bare}/nowhere/`))).toBe('Page not found | Ada Example');
+  });
+
+  it('names the browser tab after the structure while the molecule viewer is shown', () => {
+    expect(routes.titleFor(routes.parse(`${bare}/`, '?view=1ubq'))).toBe('1UBQ in the viewer | Ada Example');
+    expect(routes.titleFor(routes.parse(`${bare}/igem/igem-2025/`, '?view=4HHB'))).toBe('4HHB in the viewer | Ada Example');
+    expect(routes.titleFor(routes.parse(`${bare}/view/1ubq/`))).toBe('1UBQ in the viewer | Ada Example');
+    expect(routes.titleFor(routes.parse(`${bare}/`, '?view'))).toBe('Molecule viewer | Ada Example');
+    // Text that cannot be a PDB id is not called an entry in the tab.
+    expect(routes.titleFor(routes.parse(`${bare}/`, '?view=ubiquitin'))).toBe('Molecule viewer | Ada Example');
+    // A pasted address of the entry's page opens that entry.
+    expect(routes.parse(`${bare}/`, '?view=https://www.rcsb.org/structure/1UBQ').view).toBe('1UBQ');
+    expect(routes.parse(`${bare}/`, `?view=${encodeURIComponent('https://www.rcsb.org/structure/1UBQ')}`).view).toBe('1UBQ');
   });
 });
 

@@ -8,6 +8,14 @@ For programmers (or Claude Code):
 
 - `types.ts`    shared data shapes: the Gō model, parameters, calibration
 - `model/`      turns atom coordinates into a Gō model (contacts, secondary structure)
+                It reads two file formats: PDB (`parsePdb.ts`, used when the bundled proteins
+                are built) and mmCIF (`parseMmcif.ts` on the small reader `cif.ts`; used in the
+                browser by the molecule viewer and "Fold this one", through `mmcifToGoModel.ts`
+                and `foldableMmcif.ts`). Both hand their residues to `cleanResidues.ts`, so a
+                chain comes out identical from either format; `parseMmcif.test.ts` proves it
+                against the bundled models. `customModel.ts` is the one call "Fold this one"
+                makes (mmCIF text in; a model with estimated settings, or the reason it cannot
+                be folded, out). No Mol* in here
 - `engine/`     forces, Langevin integrator, Q and RMSD
 - `worker/`     Web Worker wrapper around the engine (`SimClient` is what the page uses),
                 and the fold schedule the site runs (`schedule.ts`)
@@ -17,6 +25,8 @@ For programmers (or Claude Code):
 - `folding.<ID>.test.ts`  the proof for each bundled protein: stays folded, unfolds when hot,
                 folds from an extended chain to the native structure in at least 8 of 10 runs
 - `calibration/heldout.test.ts`  the same on two proteins that are not bundled, with estimated numbers
+- `calibration/foldthisone.ts`  how often and how fast 31 entries fold with estimated numbers (the
+                table, with the ones that do not fold reliably, is in `calibration/README.md`)
 - `data/`       generated JSON for the bundled proteins (`npm run structures`)
 
 Three things the rest of the site relies on:

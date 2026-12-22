@@ -1,11 +1,11 @@
 /* FoldReadout: "% folded", RMSD, the small chart and the phase word.
    Colours, typeface and text size come from my-site/settings.yml.
-   Safe to change: the width and the gaps. */
+   Safe to change: the width of the chart and the gaps. */
 
 .fold-readout {
   display: flex;
   flex-direction: column;
-  width: 152px;
+  align-items: flex-start;
   color: var(--text);
   font-size: var(--text-small);
   line-height: 20px;
@@ -28,9 +28,16 @@
   color: var(--muted);
 }
 
+/* The phase can be a whole sentence ("The fold did not hold. Starting over"). It is one line where the
+   3D area is wide enough and wraps at the area's edge where it is not (Shell.css gives the readout the
+   area's width), instead of running off the screen. */
+.fold-readout .fold-readout__phase {
+  white-space: normal;
+}
+
 .fold-readout__chart {
   display: block;
-  width: 100%;
+  width: 152px;
   height: 28px;
   margin: var(--space-1) 0;
 }

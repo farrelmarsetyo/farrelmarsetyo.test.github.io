@@ -49,6 +49,12 @@ export interface ModelSource {
   doi?: string;
   /** Plain-language notes on cleaning: models dropped, altlocs chosen, residues renamed or removed. */
   notes: string[];
+  /**
+   * Residues at the two ends of the chain that the file gives no C-alpha atom for and that the model
+   * therefore leaves out, by name and number ("ARG 802"). Left out when there are none. The model is
+   * this many residues shorter than the entry; "About this simulation" says so.
+   */
+  endsLeftOut?: string[];
 }
 
 /** Per-protein numbers found by experiment (see tools/structures and the calibration tests). */

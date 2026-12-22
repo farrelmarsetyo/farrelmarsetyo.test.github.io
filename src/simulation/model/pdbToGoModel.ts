@@ -1,12 +1,13 @@
 /**
  * PDB text in, Gō model out: parsePdb() followed by buildGoModel(), with the
- * cleaning steps written into the model's source notes.
+ * cleaning steps written into the model's source notes. (mmcifToGoModel.ts is
+ * the same for mmCIF text; both end in parsedToGoModel() below.)
  *
  * Pure TypeScript: runs in the browser, in a Web Worker and in Node.
  * Farrel: you do not need to open this folder.
  */
 import type { Calibration, GoModel, ModelSource } from '../types';
-import { GoModelError, buildGoModel, estimateSecondaryStructure } from './buildGoModel';
+import { GoModelError, buildGoModel, describeTrimmedEnds, estimateSecondaryStructure, trimUntracedEnds } from './buildGoModel';
 import { describeCleaning, parsePdb } from './parsePdb';
 import type { ParsedPdb, PdbChain } from './parsePdb';
 
@@ -42,7 +43,15 @@ export interface PdbToGoModelResult {
 
 export function pdbToGoModel(text: string, options: PdbToGoModelOptions = {}): PdbToGoModelResult {
   const parsed = parsePdb(text, { chain: options.chain, model: options.modelNumber });
+  return parsedToGoModel(parsed, options, 'Helices and strands are taken from the HELIX and SHEET records in the file.');
+}
 
+/**
+ * The part both file formats share: one protein chain of an already-read file
+ * becomes the Gō model. `ssFromFileNote` is the sentence for the source notes
+ * when the file itself says where its helices and strands are.
+ */
+export function parsedToGoModel(parsed: ParsedPdb, options: PdbToGoModelOptions, ssFromFileNote: string): PdbToGoModelResult {
   if (parsed.chains.length === 0) {
     throw new GoModelError('NO_PROTEIN', 'No protein chain was found in this file.');
   }
@@ -60,9 +69,16 @@ export function pdbToGoModel(text: string, options: PdbToGoModelOptions = {}): P
   const ssSource: 'file' | 'estimated' = parsed.report.hasSecondaryStructureRecords ? 'file' : 'estimated';
   notes.push(
     ssSource === 'file'
-      ? 'Helices and strands are taken from the HELIX and SHEET records in the file.'
+      ? ssFromFileNote
       : 'The file does not say where its helices and strands are, so they were estimated from the shape of the chain.',
   );
+
+  // Ends of the chain that the file gives no C-alpha atom for cannot be beads: the model starts and ends
+  // at the residues that can be traced, and says so.
+  const trimmed = trimUntracedEnds(chain.residues);
+  const trimmedNote = describeTrimmedEnds(trimmed);
+  if (trimmedNote !== '') notes.push(trimmedNote);
+  const endsLeftOut = [...trimmed.start, ...trimmed.end].map((r) => `${r.name} ${r.resSeq}${r.iCode}`.trim());
 
   const source: ModelSource = {
     pdbId: parsed.header.idCode,
@@ -74,6 +90,7 @@ export function pdbToGoModel(text: string, options: PdbToGoModelOptions = {}): P
     notes,
   };
   if (parsed.header.doi !== undefined) source.doi = parsed.header.doi;
+  if (endsLeftOut.length > 0) source.endsLeftOut = endsLeftOut;
 
   const model = buildGoModel(chain.residues, {
     id,

@@ -14,7 +14,12 @@
  *
  *   schedule   the fold run of simulation/worker/schedule.ts is in charge:
  *              tFold until 90 % folded, cooled, checked, repeated if the check
- *              fails. Started on load, after an Unfold, by "Fold again", and
+ *              fails. While the cooled chain is being checked the store says
+ *              'checking'; 'folded' is published only when the check has
+ *              passed (snapshot.foldConfirmed). While the schedule melts a
+ *              chain that failed its check twice the store says 'restarting'
+ *              ("The fold did not hold. Starting over"), not 'unfolding':
+ *              the visitor did not press Unfold. Started on load, after an Unfold, by "Fold again", and
  *              when a chain the visitor pulled apart does not come back by
  *              itself. Only when the slider is below melting.
  *   rest       no schedule: the thermostat is at the slider's temperature and
@@ -37,11 +42,25 @@
  *   still      reduced motion: folded and not moving until the visitor asks
  *              for motion: "Play folding", or a pull, the slider, Unfold.
  *
+ * A protein from the molecule viewer ("Fold this one", loadCustom) is run in
+ * exactly the same way. Three things differ, all because its temperatures and
+ * fold length are estimates that nobody has checked (store.estimated):
+ *   - "Fold it yourself" is not offered for it (the game's numbers were tuned
+ *     on the four bundled proteins);
+ *   - a fold run that has gone on for DIRECTOR.stallMedians times the
+ *     estimated typical fold without being confirmed is reported
+ *     (store.foldStalled) so the interface can say "this one has not folded
+ *     yet". Nothing is done to the chain: the run carries on, and "Fold again"
+ *     then starts over from a new extended chain;
+ *   - asking for it counts as asking for motion (reduced motion).
+ *
  * Driven only by snapshots and commands: no timers, no DOM. Time is the
  * host's clock, so tests run it on a virtual one.
  */
 import type { ProteinPhase, ProteinSource } from '../../state/proteinStore';
-import { DEFAULT_HEAT } from '../../state/proteinStore';
+import { DEFAULT_HEAT, withCustomProtein } from '../../state/proteinStore';
+import type { GoModel } from '../../simulation/types';
+import { TARGET_FOLD_SECONDS } from '../../simulation/worker/schedule';
 import { MAX_GUIDES } from '../contracts';
 import { foldWording } from '../../content/foldWording';
 import { PULL_FRICTION } from '../pulling';
@@ -70,6 +89,12 @@ export const DIRECTOR = Object.freeze({
   leaveUnfoldedQ: 0.4,
   /** A chain pulled apart gets this long to come back by itself before a fold run is started. */
   releaseGraceMs: 1_500,
+  /**
+   * "The fold did not hold. Starting over" stays on screen at least this long. The melt it reports can be
+   * over in under a second, which is too short to read seven words; the words stay while the chain is
+   * already folding again. Only the word shown is held: the simulation is not touched.
+   */
+  restartNoticeMs: 4_000,
   /** Q is smoothed over about this long before it decides the word shown ("Folded", "Folding" ...). */
   phaseSmoothMs: 250,
   /** The challenge clock is written to the store this often, ms. */
@@ -92,6 +117,18 @@ export const DIRECTOR = Object.freeze({
   breathingAfterMs: 3_000,
   /** Friction of the simulation while the visitor holds a residue, 1/τ (see pulling.ts). */
   pullFriction: PULL_FRICTION,
+  /**
+   * A protein from the viewer (estimated settings): a fold run that has taken this many times the
+   * estimated typical fold without being confirmed is reported as "has not folded yet". At the
+   * recommended speed the typical fold takes TARGET_FOLD_SECONDS (5 s), so this is about a minute.
+   * MEASURED (calibration/foldthisone.ts, 31 entries with estimated settings, 10 runs each, table in
+   * calibration/README.md): of 310 runs, 9 were still going after 60 s on screen and none of those 9
+   * folded within 100 s either; the slowest run that did fold took 52 s. So at this point the message
+   * is, as far as was measured, never shown for a run that is about to finish.
+   */
+  stallMedians: 12,
+  /** The same for a device too slow to keep up with the recommended speed: this long with the run going, ms. */
+  stallMs: 90_000,
 });
 
 /** Longest hold at tUnfold after an unfold, in steps (the schedule's own melt uses the same number). */
@@ -108,6 +145,9 @@ export interface FoldDirectorOptions {
   challenge?: Partial<ChallengeTuning>;
   /** Another idle period, ms (tests). */
   idleMs?: number;
+  /** Another patience with the fold run of a protein from the viewer (tests): see DIRECTOR.stallMedians and stallMs. */
+  stallMedians?: number;
+  stallMs?: number;
 }
 
 export class FoldDirector implements Director {
@@ -115,6 +155,8 @@ export class FoldDirector implements Director {
 
   private readonly tuning: Readonly<ChallengeTuning>;
   private readonly idleLimitMs: number;
+  private readonly stallMedians: number;
+  private readonly stallMs: number;
 
   private activity: Activity = 'none';
   private model: LoadedModel | null = null;
@@ -162,6 +204,18 @@ export class FoldDirector implements Director {
   /** The playback speed the simulation was last given (-1 = none yet for this protein). */
   private sentSpeed = -1;
 
+  /** The protein being loaded or shown came from the viewer: its settings are estimates. */
+  private estimated = false;
+  /** "Fold it yourself" was taken off for such a protein; this is what the store said before. */
+  private challengeHidden = false;
+  private challengeWasOffered = true;
+  /** Fold run of such a protein: the step count it started at (-1 = not seen yet), how long it has been going, ms, and whether it was reported. */
+  private runStartSteps = -1;
+  private runMs = 0;
+  /** How much longer "restarting" is shown after the schedule's own melt has ended, ms (DIRECTOR.restartNoticeMs). */
+  private restartNoticeMs = 0;
+  private stalled = false;
+
   private game: ChallengeGame | null = null;
   private challengeMs = 0;
   private lastClockPublish = 0;
@@ -176,6 +230,8 @@ export class FoldDirector implements Director {
   ) {
     this.tuning = options.challenge ? Object.freeze({ ...CHALLENGE, ...options.challenge }) : CHALLENGE;
     this.idleLimitMs = options.idleMs ?? DIRECTOR.idleMs;
+    this.stallMedians = options.stallMedians ?? DIRECTOR.stallMedians;
+    this.stallMs = options.stallMs ?? DIRECTOR.stallMs;
   }
 
   get pullStiffness(): number {
@@ -243,6 +299,17 @@ export class FoldDirector implements Director {
   private resetReadings(): void {
     this.releaseWatchMs = -1;
     this.idleMs = 0;
+    this.runStartSteps = -1;
+    this.runMs = 0;
+    this.restartNoticeMs = 0;
+    this.setStalled(false);
+  }
+
+  /** Tell the store whether the fold run of a protein from the viewer has overrun (see DIRECTOR.stallMedians). */
+  private setStalled(stalled: boolean): void {
+    if (stalled === this.stalled) return;
+    this.stalled = stalled;
+    this.host.publish({ foldStalled: stalled });
   }
 
   /** The playback speed that goes with what is happening now. */
@@ -300,11 +367,17 @@ export class FoldDirector implements Director {
   // ---- loading ----------------------------------------------------------------------
 
   start(): void {
-    this.load(this.host.getState().proteinId);
+    void this.load(this.host.getState().proteinId);
   }
 
-  private load(id: string): void {
+  /**
+   * Load a protein by id: a bundled one, or one from the viewer that is in the store's list (its model
+   * travels with its entry). Resolves true once it is loaded, false if it failed or a newer load took over.
+   */
+  private load(id: string, given?: GoModel): Promise<boolean> {
     const token = ++this.loadToken;
+    const custom = given ?? this.host.getState().proteins.find((p) => p.id === id)?.model;
+    const previousId = this.model?.id;
     this.model = null;
     this.last = null;
     this.game = null;
@@ -317,25 +390,49 @@ export class FoldDirector implements Director {
     this.resetReadings();
     this.forgetChain();
     const s = this.host.getState();
+    this.estimated = custom !== undefined;
+    // "Fold it yourself" was tuned on the bundled proteins: it is taken off while a protein from the viewer is shown.
+    let challengeOffered = s.challengeOffered;
+    if (this.estimated && !this.challengeHidden) {
+      this.challengeHidden = true;
+      this.challengeWasOffered = s.challengeOffered;
+      challengeOffered = false;
+    } else if (!this.estimated && this.challengeHidden) {
+      this.challengeHidden = false;
+      challengeOffered = this.challengeWasOffered;
+    }
     this.phase = 'loading';
     this.host.publish({
       proteinId: id,
       phase: 'loading',
       error: null,
+      estimated: this.estimated,
+      challengeOffered,
       challenge: { ...s.challenge, active: false, won: false, elapsedMs: 0, score: 0, locked: 0 },
     });
-    this.host.sim.load(id).then(
+    return this.host.sim.load(custom ?? id).then(
       (model) => {
-        if (this.disposed || token !== this.loadToken) return;
+        if (this.disposed || token !== this.loadToken) return false;
         this.onLoaded(model);
+        return true;
       },
       (error: unknown) => {
         // A newer load took over: its own answer will follow.
-        if (this.disposed || token !== this.loadToken) return;
+        if (this.disposed || token !== this.loadToken) return false;
         // The reason is for whoever opens the console; the visitor gets one plain sentence.
         console.warn(error);
+        if (given !== undefined) {
+          // A model from the viewer that the simulation would not take: it leaves the list again, and the
+          // protein that was showing comes back. Whoever asked (foldCustom) says what happened.
+          this.host.publish({ proteins: this.host.getState().proteins.filter((p) => p.id !== id || p.model !== given) });
+          if (previousId !== undefined && previousId !== id) {
+            void this.load(previousId);
+            return false;
+          }
+        }
         this.phase = 'error';
         this.host.publish({ phase: 'error', error: foldWording.stage.proteinFailed });
+        return false;
       },
     );
   }
@@ -486,7 +583,7 @@ export class FoldDirector implements Director {
 
     switch (this.activity) {
       case 'schedule':
-        this.scheduleSnapshot(snapshot, model, now);
+        this.scheduleSnapshot(snapshot, model, elapsed, now);
         break;
       case 'rest':
         this.restSnapshot(snapshot, model, elapsed, now);
@@ -502,8 +599,16 @@ export class FoldDirector implements Director {
     }
   }
 
-  private scheduleSnapshot(s: Snapshot, model: LoadedModel, now: number): void {
+  private scheduleSnapshot(s: Snapshot, model: LoadedModel, elapsed: number, now: number): void {
     if (!this.isFresh(s, now, s.foldPhase === 'folding')) return;
+    if (this.estimated && !s.foldConfirmed) {
+      // Estimated settings do not suit every protein: a run that has gone on far longer than expected is reported.
+      // Only reported. The run carries on exactly as it would have.
+      if (this.runStartSteps < 0) this.runStartSteps = s.steps;
+      this.runMs += elapsed;
+      const allowed = this.stallMedians * TARGET_FOLD_SECONDS * model.recommendedStepsPerSecond;
+      if (s.steps - this.runStartSteps >= allowed || this.runMs >= this.stallMs) this.setStalled(true);
+    }
     if (s.foldConfirmed) {
       // The fold run is over. From here the slider's temperature holds and the idle clock runs.
       this.activity = 'rest';
@@ -515,10 +620,19 @@ export class FoldDirector implements Director {
       return;
     }
     if (this.pulling) this.setPhase('pulling');
-    else if (s.foldPhase === 'settled') this.setPhase('folded');
-    // The schedule's own melt of a chain that failed its check twice.
-    else if (s.foldReheats > 0 && s.temperature >= model.calibration.tUnfold - 1e-9) this.setPhase(this.looksUnfolded ? 'unfolded' : 'unfolding');
-    else this.setPhase('folding');
+    // Cooled and being checked: not "folded" yet. That word is only shown once the check has passed
+    // (above). A chain that fails the check goes back to "folding", or is melted by the schedule (below).
+    else if (s.foldPhase === 'settled') this.setPhase('checking');
+    // The schedule's own melt of a chain that failed its check twice. The visitor did not ask for it, so it
+    // is not called "unfolding": the words say that the fold did not hold and that it is starting over.
+    else if (s.foldReheats > 0 && s.temperature >= model.calibration.tUnfold - 1e-9) {
+      this.restartNoticeMs = DIRECTOR.restartNoticeMs;
+      this.setPhase('restarting');
+    } else if (this.restartNoticeMs > 0) {
+      // The melt is over and the chain is folding again: the words stay long enough to be read.
+      this.restartNoticeMs -= elapsed;
+      this.setPhase('restarting');
+    } else this.setPhase('folding');
   }
 
   private restSnapshot(s: Snapshot, model: LoadedModel, elapsed: number, now: number): void {
@@ -584,6 +698,7 @@ export class FoldDirector implements Director {
     if (this.activity === 'still') this.leaveStill(model);
     this.activity = 'rest';
     this.idleMs = 0;
+    this.setStalled(false);
     this.stopBreathing();
     // Cooled down (or left cool) with the chain not folded: it gets a moment at this temperature and then a
     // fold run, as after a pull. Without this a chain that was heated and cooled again could sit half folded
@@ -608,8 +723,9 @@ export class FoldDirector implements Director {
     // "Fold again" with the slider at a temperature that melts the chain: the slider goes back to its starting place.
     if (!this.sliderIsCold(model)) this.host.publish({ heat: DEFAULT_HEAT });
     // Already folded: show the whole fold again from an extended chain. Otherwise carry on from the chain as it is.
+    // A run that was reported as not getting there starts over as well: carrying on is what it was already doing.
     const folded = this.activity === 'still' || (this.last !== null && this.last.q >= DIRECTOR.foldedQ);
-    this.beginSchedule(!folded);
+    this.beginSchedule(!folded && !this.stalled);
   }
 
   togglePause(): void {
@@ -627,7 +743,17 @@ export class FoldDirector implements Director {
     this.wake();
     // Reduced motion: the new protein is shown still until its folding is asked for.
     this.playRequested = false;
-    this.load(id);
+    void this.load(id);
+  }
+
+  loadCustom(model: GoModel): Promise<boolean> {
+    if (this.activity === 'challenge') this.endChallenge();
+    this.wake();
+    // "Fold this one" asks to see this protein fold: that is asking for motion.
+    this.playRequested = true;
+    const s = this.host.getState();
+    this.host.publish({ proteins: withCustomProtein(s.proteins, model, s.proteinId) });
+    return this.load(model.id, model);
   }
 
   playFolding(): void {
@@ -678,7 +804,8 @@ export class FoldDirector implements Director {
 
   startChallenge(): void {
     const model = this.model;
-    if (!model || this.activity === 'none') return;
+    // Not for a protein from the viewer: the game's numbers were only ever measured on the bundled ones.
+    if (!model || this.activity === 'none' || this.estimated) return;
     const sim = this.host.sim;
     this.activity = 'challenge';
     this.playRequested = true;

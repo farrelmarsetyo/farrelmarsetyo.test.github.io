@@ -581,6 +581,42 @@ describe('likely mistakes: content files', () => {
     expect(site.site.items[0].pdbId).toBeNull();
   });
 
+  it('says "write only the id" when the address of the entry was pasted as pdbId', async () => {
+    for (const pasted of ['https://www.rcsb.org/structure/1UBQ', '1ubq.cif']) {
+      const site = await loadTestSite({
+        'projects/a-project.md': PROJECT.replace('summary:', `pdbId: ${pasted}\nsummary:`),
+      });
+      const [warning] = site.of('warning');
+      expect(warning.line, pasted).toBe(5);
+      expect(warning.text, pasted).toContain('Write only the id: pdbId: 1UBQ');
+      // The button is named as it is labelled on the site (my-site/wording.yml, show-structure).
+      expect(warning.text, pasted).toContain('"Show structure" button');
+      expect(site.site.items[0].pdbId).toBeNull();
+    }
+  });
+
+  it('takes a pdbId in small letters or in the long form, like the molecule viewer does', async () => {
+    for (const typed of ['1ubq', 'pdb_00001ubq']) {
+      const site = await loadTestSite({
+        'projects/a-project.md': PROJECT.replace('summary:', `pdbId: ${typed}\nsummary:`),
+      });
+      expect(site.of('warning'), typed).toEqual([]);
+      expect(site.site.items[0].pdbId, typed).toBe('1UBQ');
+    }
+  });
+
+  it('warns about a link into the molecule viewer whose id cannot be a PDB id', async () => {
+    const site = await loadTestSite({
+      'projects/a-project.md': PROJECT + '\nSee [the structure](/view/ubiquitin/) and [this one](/research/?view=1UB), but [this](/view/1ubq/) is fine, and so is [the empty viewer](/view/).\n',
+    });
+    const warnings = site.of('warning');
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0].file).toBe('projects/a-project.md');
+    expect(warnings[0].text).toContain('the text links to /view/ubiquitin/, but "ubiquitin" isn\'t a PDB id');
+    expect(warnings[0].text).toContain('like /view/1UBQ/');
+    expect(warnings[1].text).toContain('"1UB" isn\'t a PDB id');
+  });
+
   it('explains a link that is not an address', async () => {
     const site = await loadTestSite({
       'projects/a-project.md': PROJECT.replace('summary:', 'links:\n  Paper: see my email\nsummary:'),

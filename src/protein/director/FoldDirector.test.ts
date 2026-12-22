@@ -52,7 +52,11 @@ describe('FoldDirector: folding on load', () => {
     expect(r.last().q).toBeGreaterThan(0.9);
     expect(r.last().rmsd).toBeLessThan(3);
     expect(r.last().temperature).toBeCloseTo(0.4, 6);
-    expect(r.phases.slice(0, 3)).toEqual(['loading', 'folding', 'folded']);
+    // "Folded" is said once, at the end: before it only loading, folding and the check of the cooled chain.
+    const untilFolded = r.phases.slice(0, r.phases.indexOf('folded') + 1);
+    expect(untilFolded.slice(0, 2)).toEqual(['loading', 'folding']);
+    expect(untilFolded.slice(-2)).toEqual(['checking', 'folded']);
+    expect(new Set(untilFolded)).toEqual(new Set(['loading', 'folding', 'checking', 'folded']));
     // The slider is the visitor's: the fold run did not move it.
     expect(r.state().heat).toBe(15);
 
@@ -62,6 +66,32 @@ describe('FoldDirector: folding on load', () => {
     expect(r.worker.sent[1]).toEqual({ type: 'setSpeed', stepsPerSecond: 2400 });
     expect(r.worker.sent[2]).toEqual({ type: 'setSpeed', stepsPerSecond: 480 });
     expect(r.worker.sent[4]).toEqual({ type: 'setSpeed', stepsPerSecond: 2400 });
+  });
+
+  it('never says "folded" before the fold run has confirmed it: the cooled chain is "checking" until then', async () => {
+    // Ubiquitin: the protein whose check fails most often among the bundled four (a misplaced last strand).
+    for (const id of ['1L2Y', '1UBQ']) {
+      const r = make({ proteinId: id });
+      r.director.start();
+      let checking = 0;
+      const early: string[] = [];
+      await r.runUntil(() => {
+        if (!r.hasSnapshot()) return false;
+        const { phase } = r.state();
+        const s = r.last();
+        if (phase === 'folded' && !s.foldConfirmed) early.push(`"folded" at step ${s.steps} with Q ${s.q.toFixed(2)}, check not passed`);
+        if (phase === 'checking') {
+          checking++;
+          // Exactly the stretch between cooling and the verdict.
+          expect(s.foldPhase).toBe('settled');
+          expect(s.foldConfirmed).toBe(false);
+        }
+        return s.foldConfirmed && phase === 'folded';
+      }, 400_000);
+      expect(early, id).toEqual([]);
+      expect(checking, id).toBeGreaterThan(0);
+      expect(r.phases.filter((p) => p === 'folded'), id).toEqual(['folded']);
+    }
   });
 
   it('after the fold is confirmed the chain breathes at the temperature of the heat slider', async () => {
@@ -211,7 +241,7 @@ describe('FoldDirector: reduced motion, asking for motion', () => {
     const mark = r.worker.sent.length;
     await r.runFor(6000);
     expect(r.sentSince(mark).some((c) => c.type === 'setTemperature' && c.temperature > 1)).toBe(false);
-    expect(['folded', 'folding']).toContain(r.state().phase);
+    expect(['folded', 'checking', 'folding']).toContain(r.state().phase);
   });
 });
 

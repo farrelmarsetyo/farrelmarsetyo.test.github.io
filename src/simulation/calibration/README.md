@@ -15,6 +15,7 @@ npx tsx src/simulation/calibration/stability.ts    # 4. candidate tNative and tU
 npx tsx src/simulation/calibration/foldtable.ts    # 5. the fold run as the site does it (about 2 min for 40 seeds)
 npx tsx src/simulation/calibration/fetch-heldout.ts && npx tsx src/simulation/calibration/heldout.ts   # 6. the estimate on other proteins
 npx tsx src/simulation/calibration/checkdesign.ts  # 7. the measurements behind the fold run's check (about 8 min)
+npx tsx src/simulation/calibration/foldthisone.ts --dir <folder with .cif files>   # 8. "Fold this one": the estimate on mmCIF files (about 35 min)
 ```
 
 Each file starts with a comment giving its options. After changing
@@ -207,6 +208,10 @@ because their `Math.acos`, `Math.exp` and `Math.log` differ in the last bit.
 
 ## The estimate for other proteins (experiment 6, `heldout.json`)
 
+*This section describes the estimate as it was before experiment 8 added the
+rule for proteins with few contacts. `heldout.json` was not made again; the
+same 15 entries are in the table of experiment 8 with the rule in use now.*
+
 `estimateCalibration` in `../model/buildGoModel.ts` supplies the numbers for a
 structure nobody has measured. It was tried on 15 PDB entries of 20 to 107
 residues that are not bundled (1APS 1BDD 1CRN 1CSP 1E0L 1ENH 1FKB 1HRC 1SHG
@@ -237,6 +242,108 @@ median) and the same verdict as above:
 1CRN and 1SHG are kept in `heldout/` and run as an automated test
 (`heldout.test.ts`: 5 of 5 each).
 
+## "Fold this one" (experiment 8, `foldthisone.json`)
+
+A visitor can fold a structure from the molecule viewer. Its model is built in
+the browser from the entry's mmCIF file and runs on the estimate, so this
+experiment does exactly that for 31 single-chain entries of 20 to 107 residues
+(all-helical, all-sheet, mixed, with and without disulphides; the 15 of
+experiment 6, the bundled four as mmCIF, and 12 more), 10 fold runs each from
+an extended chain, seeds 1 to 10, budget 20 × the estimated typical fold.
+"confirmed" is what the visitor sees: the fold run's own check passed. "native"
+is the independent verdict of `nativeCheck.ts` (Q > 0.96 and RMSD < 3 Å over a
+later window); "(rel.)" allows 2 Å above the RMSD the chain has when started in
+its native state. "s" is seconds on screen at the speed the site plays the run.
+
+| entry | residues | contacts | native | native (rel.) | confirmed | median s | longest s | runs over 60 s |
+|-------|---------:|---------:|-------:|--------------:|----------:|---------:|----------:|---------------:|
+| 1APS  |  98 | 229 |  9/10 |  9/10 |  9/10 | 11.5 | 100 (not folded) | 1 |
+| 1BDD  |  60 |  84 | 10/10 | 10/10 | 10/10 |  5.7 | 22 | 0 |
+| 1CRN  |  46 |  80 | 10/10 | 10/10 | 10/10 |  6.7 | 15 | 0 |
+| 1CSP  |  67 | 141 | 10/10 | 10/10 | 10/10 |  7.3 | 26 | 0 |
+| 1E0L  |  37 |  53 | 10/10 | 10/10 | 10/10 |  6.2 | 11 | 0 |
+| 1ENH  |  54 |  99 | 10/10 | 10/10 | 10/10 |  4.9 | 18 | 0 |
+| 1FKB  | 107 | 267 | 10/10 | 10/10 | 10/10 |  4.9 | 43 | 0 |
+| 1FME  |  28 |  34 | 10/10 | 10/10 | 10/10 |  7.1 | 25 | 0 |
+| 1HHP  |  99 | 193 |  2/10 |  2/10 |  2/10 |  100 (not folded) | 100 (not folded) | 8 |
+| 1HRC  | 104 | 213 | 10/10 | 10/10 | 10/10 |  3.8 |  5 | 0 |
+| 1IGD  |  61 | 119 | 10/10 | 10/10 | 10/10 |  6.4 | 19 | 0 |
+| 1L2Y  |  20 |  20 | 10/10 | 10/10 | 10/10 | 13.8 | 35 | 0 |
+| 1MJC  |  69 | 148 | 10/10 | 10/10 | 10/10 |  8.3 | 19 | 0 |
+| 1PGB  |  56 | 112 | 10/10 | 10/10 | 10/10 |  6.8 | 15 | 0 |
+| 1PRB  |  53 |  82 | 10/10 | 10/10 | 10/10 |  4.9 | 13 | 0 |
+| 1PSV  |  28 |  31 | 10/10 | 10/10 | 10/10 |  8.6 | 24 | 0 |
+| 1RIS  |  97 | 211 | 10/10 | 10/10 | 10/10 |  7.2 | 25 | 0 |
+| 1SHG  |  57 | 131 | 10/10 | 10/10 | 10/10 |  6.8 |  8 | 0 |
+| 1SRL  |  56 | 108 | 10/10 | 10/10 | 10/10 |  8.7 | 19 | 0 |
+| 1UBQ  |  76 | 159 | 10/10 | 10/10 | 10/10 |  3.7 |  5 | 0 |
+| 1VII  |  36 |  50 | 10/10 | 10/10 | 10/10 |  5.0 | 12 | 0 |
+| 1YPC  |  64 | 133 | 10/10 | 10/10 | 10/10 |  7.3 | 15 | 0 |
+| 1YRF  |  35 |  52 | 10/10 | 10/10 | 10/10 |  5.9 | 11 | 0 |
+| 2A3D  |  73 | 106 | 10/10 | 10/10 | 10/10 |  5.2 | 20 | 0 |
+| 2ABD  |  86 | 159 | 10/10 | 10/10 | 10/10 |  4.7 | 11 | 0 |
+| 2CI2  |  65 | 131 | 10/10 | 10/10 | 10/10 | 10.4 | 52 | 0 |
+| 2GB1  |  56 | 108 | 10/10 | 10/10 | 10/10 |  5.7 |  9 | 0 |
+| 2JOF  |  20 |  21 | 10/10 | 10/10 | 10/10 | 12.3 | 24 | 0 |
+| 2PDD  |  43 |  59 | 10/10 | 10/10 | 10/10 |  5.5 | 14 | 0 |
+| 2PTL  |  78 | 122 |  2/10 |  7/10 | 10/10 |  4.7 | 34 | 0 |
+| 5PTI  |  58 | 115 | 10/10 | 10/10 | 10/10 |  7.6 | 27 | 0 |
+| **all** | | | **293/310** | **298/310** | **301/310** | 7 | | **9** |
+
+All 31 held mean Q 0.980 to 0.994 at the estimated tNative and unfolded at the
+estimated tUnfold (2 runs each). The model built from an entry's mmCIF file is
+the one its PDB-format file gives (`../model/customModel.test.ts`).
+
+**What does not fold reliably, and is not hidden:**
+
+- **1HHP** (HIV-1 protease, one chain of a protein that is a dimer in nature,
+  99 residues, mostly sheet): 2 of 10. The other 8 were still at Q 0.65 to 0.80
+  after 20 × the estimated fold length, having failed the check and been
+  melted. A warmer fold temperature did not help (below).
+- **1APS** (98 residues, the sheet-rich acylphosphatase): 9 of 10; one run
+  did not fold within the budget (Q 0.62); 6 of 10 failed a check on the way.
+- **2PTL**: every run is confirmed and reaches Q 0.99, but 8 fail the strict
+  verdict because the first 15 residues of this NMR structure have no native
+  contact and flop about (the native state itself has RMSD 4.6 Å). The site
+  shows that RMSD as it is.
+
+So the site says, for every protein from the viewer, that its settings are
+estimates; and when a fold run has gone on for 12 × the estimated typical fold
+(60 s on screen at the recommended speed; or 90 s by the clock on a device
+that cannot keep up) it says "This one has not folded yet. Automatic settings
+do not suit every protein. Try again or pick another." (`DIRECTOR.stallMedians`
+in `../../protein/director/FoldDirector.ts`). In this table that point is
+reached by 9 of 310 runs, none of which folded within 100 s either; the slowest
+run that did fold took 52 s. Nothing is done to the chain when the message is
+shown.
+
+**What was changed because of this experiment** (`estimateCalibration`). With
+the earlier rule (tNative 0.45 tMelt and tFold 0.8 tMelt for every protein;
+`--rule before`, `foldthisone-before.json`) the result was 289 of 310 native
+(294 relative), 302 confirmed. (`--rule before` takes the two ratios of the
+rounded tMelt, so its temperatures can differ by 0.001 from what the old code
+gave; a run with the old code itself gave 288, 293 and 301. The difference is
+one run of 1HHP, 3 of 10 against 2 of 10: that is the size of the noise in
+ten runs.) The proteins with few contacts were the weak
+group: 1L2Y 9/10, 2JOF 8/10, 1FME 9/10, 1E0L 9/10, with a longest run of 104 s
+(1L2Y), because at 0.45 tMelt their native state is only just above the limit
+that counts as folded (mean Q 0.970 to 0.983). The rule now lowers both
+ratios for a protein with fewer than about 60 native contacts, along the
+straight line through the two small bundled proteins, whose numbers were
+measured (the comment on `estimateCalibration` has the formula). It depends on
+nothing but the number of contacts. On the eight entries it changes (1E0L 1FME
+1L2Y 1PSV 1VII 1YRF 2JOF 2PDD): 80 of 80 native against 75 of 80, longest run
+35 s against 104 s. The other 23 entries get the same numbers as before.
+
+**What was tried and not adopted.** A warmer fold run for the larger proteins
+(tFold 0.85 tMelt, as the two large bundled proteins use), on 12 entries of 56
+to 107 residues: 1HHP still 2 of 10, 1APS still 9 of 10, and the typical fold
+got longer for 9 of the 12 (up to 1.6 times) and shorter for 2. The rule
+stays at 0.8. (That run was made with a variant of the script; its output was
+not kept as a results file.)
+
+No force, no per-protein number and no steering was added anywhere.
+
 ## Known weak points
 
 - **Long tails.** About 1 run in 10 takes more than twice the median (2.7 times
@@ -253,9 +360,12 @@ median) and the same verdict as above:
   chain was 0.940.
 - **The verdict used by the tests has its own blind spots** (one window; a
   fixed 3 Å): see `nativeCheck.ts`.
-- **The estimate for unmeasured proteins is rough**: 92 % of runs by the
-  strict verdict, with a tNative that is too warm for very small proteins, a
-  fold time off by up to 2.4 times, and no measured melting temperatures.
+- **The estimate for unmeasured proteins is rough**: 293 of 310 runs by the
+  strict verdict in experiment 8 (97 % confirmed by the fold run's check),
+  with two entries of about 100 residues that fold unreliably (1HHP 2 of 10,
+  1APS 9 of 10), a typical fold time off by up to 2.2 times, and no measured
+  melting temperatures. Experiment 6 was run before the rule for small
+  proteins was added; its numbers describe the earlier rule.
 - The 1UBQ melting temperature is the least certain calibrated number.
 - At tFold 0.85 the two large proteins look hot while folding (their folded
   state has Q ≈ 0.88 there until cooled).

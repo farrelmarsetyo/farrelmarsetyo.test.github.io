@@ -37,18 +37,39 @@
   min-height: 0;
 }
 
+/* The folding simulation fills the middle. In View mode it is put away (hidden, not removed). */
+.shell__fold {
+  position: absolute;
+  inset: 0;
+}
+
+.shell__fold[hidden] {
+  display: none;
+}
+
 /* The two numbers and the small chart, laid over a corner of the protein. */
 .shell__readout {
   position: absolute;
   top: var(--space-4);
   left: var(--space-4);
+  /* As wide as the 3D area, so that a long line of the readout wraps at the area's edge. */
+  right: var(--space-4);
   pointer-events: none;
 }
 
-.shell__show-sidebars {
+/* The other corner: the Fold / View switch, and "Show sidebars" while the columns are hidden. */
+.shell__corner {
   position: absolute;
   top: var(--space-4);
   right: var(--space-4);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* The same size of words as the Fold / View switch next to it. */
+.shell__show-sidebars {
+  font-size: var(--text-small);
 }
 
 .shell__show-sidebars[hidden] {
@@ -73,11 +94,28 @@
   outline-offset: -2px;
 }
 
-/* The protein's controls, pinned to the bottom of the content column. */
+/* The protein's controls, pinned to the bottom of the content column. The folding controls and the
+   viewer's controls lie in the same place, one over the other; the one that is not in use is invisible
+   and cannot be reached, but still takes its room. That keeps this block the same height in Fold and
+   in View mode, so the content above it does not jump when the middle is switched. */
 .shell__controls {
+  display: grid;
   flex: none;
   padding: var(--space-4);
   border-top: 1px solid var(--line);
+}
+
+.shell__panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+  /* Both sets start at the top, right under the line: the first label and its field are in the same
+     place in Fold and in View mode, and the room the shorter set leaves is at the bottom edge of the
+     window, where it reads as a margin (above the controls it looked like a hole). */
+  align-self: start;
+}
+
+.shell__panel[inert] {
+  visibility: hidden;
 }
 
 /* ---- wide screens: three columns ---- */
@@ -169,6 +207,12 @@
   .shell__readout {
     top: max(var(--space-3), env(safe-area-inset-top, 0px));
     left: max(var(--space-3), env(safe-area-inset-left, 0px));
+    right: max(var(--space-3), env(safe-area-inset-right, 0px));
+  }
+
+  .shell__corner {
+    top: max(var(--space-3), env(safe-area-inset-top, 0px));
+    right: max(var(--space-3), env(safe-area-inset-right, 0px));
   }
 
   /* The bar holds the controls on a phone. */
@@ -178,10 +222,12 @@
   }
 }
 
-/* A phone on its side or a small tablet: the bar is one row. */
+/* A phone on its side or a small tablet: the bar is one row: name | controls | "Get started".
+   The controls are never squeezed below what their buttons and the id field need; when the row is
+   short of room (a large text size) it is the line under the name that wraps or is cut short. */
 @media (width >= 840px) and (width < 1100px) {
   .shell {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(min(12ch, 30%), auto) minmax(min-content, 1fr) auto;
     grid-template-rows: minmax(0, 1fr) auto;
   }
 }

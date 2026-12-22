@@ -13,6 +13,7 @@
  *   command:  proteinCommands.unfold(), proteinCommands.chooseProtein('1UBQ'), ...
  */
 import { BUNDLED_MODELS } from '../simulation/data';
+import type { GoModel } from '../simulation/types';
 import { STORAGE_KEYS, browserStorage } from './storage';
 
 export type ProteinMode = 'fold' | 'view';
@@ -22,15 +23,18 @@ export type ProteinMode = 'fold' | 'view';
  * - loading:   the protein (or the 3D code) is not there yet
  * - still:     shown folded and not moving (reduced motion) until "Play folding"
  * - folding:   on its way to the native structure
+ * - checking:  cooled after reaching its shape and being watched: "folded" is only said once this check has passed
  * - folded:    native, breathing
  * - unfolding: being heated apart
  * - unfolded:  hot and open
+ * - restarting: the chain failed its fold check twice and the site is heating it apart to let it fold again
+ *              from the start. Nobody pressed Unfold, so the words say why the chain is coming apart.
  * - pulling:   the visitor is dragging a residue
  * - challenge: "Fold it yourself" is running
  * - won:       "Fold it yourself" was won (until the challenge is stopped)
  * - error:     the simulation could not start (see `error`)
  */
-export type ProteinPhase = 'loading' | 'still' | 'folding' | 'folded' | 'unfolding' | 'unfolded' | 'pulling' | 'challenge' | 'won' | 'error';
+export type ProteinPhase = 'loading' | 'still' | 'folding' | 'checking' | 'folded' | 'unfolding' | 'unfolded' | 'restarting' | 'pulling' | 'challenge' | 'won' | 'error';
 
 /**
  * How the protein can be shown on this device.
@@ -45,6 +49,14 @@ export interface ProteinInfo {
   name: string;
   /** Number of residues. */
   n: number;
+  /**
+   * Only for a protein the visitor brought over from the molecule viewer with
+   * "Fold this one": the folding model that was built for it in the browser.
+   * `name` is then the title of its PDB entry. Such a protein is listed for
+   * this visit only (nothing is stored) and its simulation settings are
+   * estimates (see ProteinState.estimated).
+   */
+  model?: GoModel;
 }
 
 export interface HoveredResidue {
@@ -120,6 +132,21 @@ export interface ProteinState {
   source: ProteinSource | null;
   /** A plain-language message if the simulation could not start, else null. */
   error: string | null;
+  /**
+   * True while the protein that is loaded came from the molecule viewer
+   * ("Fold this one"): its temperatures and fold length were estimated
+   * automatically, not measured like those of the bundled proteins. The
+   * interface says so wherever this is true, and "Fold it yourself" is not
+   * offered (the game was tuned on the bundled proteins only).
+   */
+  estimated: boolean;
+  /**
+   * True when such a protein has been trying to fold for a generous time
+   * (FoldDirector: DIRECTOR.stallMedians) without getting there. The
+   * simulation carries on; the interface says plainly that it has not folded.
+   * Back to false when it does fold, or when anything else is started.
+   */
+  foldStalled: boolean;
 }
 
 /** Everything a part can ask the protein to do. The stage's director carries these out. */
@@ -137,6 +164,49 @@ export interface ProteinCommands {
   stopChallenge(): void;
   /** Reduced motion: start the folding that was held back. */
   playFolding(): void;
+  /**
+   * Add a protein that is not bundled (a model built from a structure in the
+   * molecule viewer) to the list and fold it. Resolves true once the
+   * simulation is running it, false if it could not be loaded.
+   */
+  loadCustom(model: GoModel): Promise<boolean>;
+}
+
+/** At most this many proteins from the viewer are kept in the list; the oldest goes first. */
+export const MAX_CUSTOM_PROTEINS = 5;
+
+/**
+ * Is this PDB id one of the proteins that come with the site? Their settings
+ * were measured, so "Fold this one" uses the bundled model for them and
+ * nothing about them is "estimated".
+ */
+export function isBundledProtein(id: string): boolean {
+  const key = id.trim().toUpperCase();
+  return BUNDLED_MODELS.some((p) => p.id === key);
+}
+
+/** Is this entry of the protein list one the visitor brought over from the viewer? */
+export function isCustomProtein(info: ProteinInfo | undefined): info is ProteinInfo & { model: GoModel } {
+  return info?.model !== undefined;
+}
+
+/**
+ * The protein list with `model` added (in place of an entry with the same id),
+ * custom proteins after the bundled ones, newest last, at most
+ * MAX_CUSTOM_PROTEINS of them (`keepId`, the one on screen, is never dropped).
+ */
+export function withCustomProtein(proteins: readonly ProteinInfo[], model: GoModel, keepId?: string): ProteinInfo[] {
+  const next = proteins.filter((p) => p.id !== model.id);
+  next.push({ id: model.id, name: model.name, n: model.n, model });
+  let extra = next.filter(isCustomProtein).length - MAX_CUSTOM_PROTEINS;
+  for (let i = 0; i < next.length && extra > 0; ) {
+    const p = next[i];
+    if (isCustomProtein(p) && p.id !== model.id && p.id !== keepId) {
+      next.splice(i, 1);
+      extra--;
+    } else i++;
+  }
+  return next;
 }
 
 export const DEFAULT_PROTEIN_ID = '1YRF';
@@ -196,6 +266,8 @@ function initialState(): ProteinState {
     reducedMotion: false,
     source: null,
     error: null,
+    estimated: false,
+    foldStalled: false,
   };
 }
 
@@ -267,10 +339,12 @@ export function configureProteinDefaults(wanted: ProteinDefaults): void {
   }
   serverState = initialState();
   // The stage starts from what the store holds: only fields nobody has touched yet are replaced.
+  // Proteins the visitor brought over from the viewer stay in the list.
+  const proteins = [...defaults.proteins, ...state.proteins.filter(isCustomProtein)];
   if (handler === null) {
-    proteinStore.setState({ proteinId: defaults.proteinId, heat: defaults.heat, challengeOffered: defaults.challengeOffered, proteins: defaults.proteins });
+    proteinStore.setState({ proteinId: defaults.proteinId, heat: defaults.heat, challengeOffered: defaults.challengeOffered, proteins });
   } else {
-    proteinStore.setState({ challengeOffered: defaults.challengeOffered, proteins: defaults.proteins });
+    proteinStore.setState({ challengeOffered: defaults.challengeOffered, proteins });
   }
 }
 
@@ -325,7 +399,95 @@ function knownProtein(id: string): string | null {
   return state.proteins.some((p) => p.id === key) ? key : null;
 }
 
-export const proteinCommands: ProteinCommands = {
+/**
+ * "Fold this one" in the molecule viewer: a structure that is not one of the
+ * bundled proteins, as the text of its mmCIF file.
+ */
+export interface FoldCustomRequest {
+  /** PDB id, e.g. "1CRN". */
+  id: string;
+  /** The text of the entry's mmCIF file (ViewerSession.structureText()). */
+  cifText: string;
+  /** The entry's title, as the viewer shows it. */
+  title: string;
+}
+
+/**
+ * ok: the model was built from this structure and the simulation is running
+ * it (Fold mode shows it as soon as it is on screen). `calibrationEstimated`
+ * is false only when the entry is one of the bundled proteins, whose measured
+ * model is then used.
+ * Not ok: nothing changed. `code` says why: the codes of FoldableVerdict when
+ * the structure itself cannot be folded, 'NO_STAGE' when the live folding view
+ * is not running in this browser, 'FAILED' for anything else. `reason` is the
+ * same in a plain English sentence for the console; what the visitor reads
+ * comes from my-site/wording.yml (src/content/customFoldWording.ts).
+ */
+export type FoldCustomResult =
+  | { ok: true; residues: number; calibrationEstimated: boolean }
+  | { ok: false; code: string; reason: string };
+
+/** How long foldCustom waits for the 3D code of the folding view, if that is still on its way, ms. */
+const STAGE_WAIT_MS = 15_000;
+
+/** Resolves when the folding view is carrying out commands, or clearly never will (no WebGL, failed to load, or too long). */
+function stageSettled(): Promise<void> {
+  const settled = (): boolean => handler !== null || state.capability === 'static' || state.capability === 'none';
+  if (settled()) return Promise.resolve();
+  return new Promise((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const done = (): void => {
+      unsubscribe();
+      if (timer !== null) clearTimeout(timer);
+      resolve();
+    };
+    const unsubscribe = proteinStore.subscribe(() => {
+      if (settled()) done();
+    });
+    timer = setTimeout(done, STAGE_WAIT_MS);
+  });
+}
+
+export const proteinCommands: ProteinCommands & {
+  /**
+   * "Fold this one": build the folding model for a structure from the viewer,
+   * here in the browser, add it to the list of proteins for this visit and
+   * switch the simulation to it. It is the same simulation as for the bundled
+   * proteins; only its settings are estimated automatically instead of
+   * measured (ProteinState.estimated). Never rejects.
+   */
+  foldCustom(request: FoldCustomRequest): Promise<FoldCustomResult>;
+} = {
+  async foldCustom(request) {
+    const id = typeof request.id === 'string' ? request.id.trim().toUpperCase() : '';
+    await stageSettled();
+    if (handler === null) {
+      return { ok: false, code: 'NO_STAGE', reason: 'The live folding view is not running in this browser, so there is nothing to fold this structure in.' };
+    }
+    // One of the proteins that come with the site: its own, measured model is used.
+    const bundled = BUNDLED_MODELS.find((p) => p.id === id);
+    if (bundled) {
+      handler.chooseProtein(id);
+      // Asking to fold it is asking to see it move, also for a visitor who asked for reduced motion.
+      handler.playFolding();
+      return { ok: true, residues: bundled.n, calibrationEstimated: false };
+    }
+    try {
+      // The reader and the model builder are fetched now, the first time they are needed.
+      const { buildCustomModel } = await import('../simulation/model/customModel');
+      const built = buildCustomModel({ id, cifText: request.cifText, title: request.title });
+      if (!built.ok) return { ok: false, code: built.code, reason: built.reason };
+      // The stage may have gone while the builder was on its way.
+      const loaded = handler === null ? false : await handler.loadCustom(built.model);
+      if (!loaded) return { ok: false, code: 'FAILED', reason: 'The simulation could not load the model that was built from this structure.' };
+      return { ok: true, residues: built.model.n, calibrationEstimated: true };
+    } catch (error) {
+      return { ok: false, code: 'FAILED', reason: error instanceof Error ? error.message : 'The folding model could not be built.' };
+    }
+  },
+  loadCustom(model) {
+    return handler ? handler.loadCustom(model) : Promise.resolve(false);
+  },
   setHeat(heat) {
     if (!Number.isFinite(heat)) return;
     const h = clamp(heat, 0, 100);

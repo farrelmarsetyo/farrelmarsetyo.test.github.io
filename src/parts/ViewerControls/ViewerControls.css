@@ -1,0 +1,332 @@
+/* ViewerControls: the controls of the molecule viewer, as a panel (wide
+   screens, at the bottom of the content column) or a bar (phones).
+   Colours, typeface and text size come from my-site/settings.yml; sizes and
+   gaps are the shared steps of src/parts/shared/base.css. The buttons and
+   labels match the folding controls (FoldControls.css) on purpose: the two
+   take each other's place.
+   Safe to change: gaps and sizes. */
+
+.viewer-controls {
+  color: var(--text);
+  line-height: 1.4;
+}
+
+/* "PDB id", "Drawing style", "Colouring": small and grey. */
+.viewer-controls__label {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--space-5);
+}
+
+.viewer-controls__button {
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--muted);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-small);
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.viewer-controls__button:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--text);
+}
+
+/* "Spin" while spinning, "More" while open: colours swapped. */
+.viewer-controls__button[aria-pressed='true'],
+.viewer-controls__button[aria-expanded='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+.viewer-controls__button:disabled,
+.viewer-controls__button[aria-disabled='true'] {
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: default;
+}
+
+/* ---- the PDB id field with "Load" next to it ---- */
+
+.viewer-controls__form {
+  min-width: 0;
+  margin: 0;
+}
+
+.viewer-controls__entry {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.viewer-controls__input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--muted);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  /* PDB ids are written in capitals; what is typed is shown that way. */
+  text-transform: uppercase;
+}
+
+.viewer-controls__input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+  text-transform: none;
+}
+
+.viewer-controls__input:hover {
+  border-color: var(--text);
+}
+
+.viewer-controls__entry .viewer-controls__button {
+  flex: none;
+  padding: 0 var(--space-3);
+}
+
+/* ---- drawing style and colouring: two drop-downs ---- */
+
+/* Side by side when the longest names of both fit; otherwise one under the
+   other, so that no name is ever cut short (the names are in wording.yml
+   and the column's width in settings.yml: both can change). */
+.viewer-controls__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.viewer-controls__choice {
+  flex: 1 0 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.viewer-controls__select {
+  position: relative;
+  display: block;
+}
+
+.viewer-controls__select select {
+  width: 100%;
+  height: var(--control-height);
+  margin: 0;
+  /* Room on the right for the small arrow. */
+  padding: 0 var(--space-5) 0 var(--space-2);
+  appearance: none;
+  border: 1px solid var(--muted);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.viewer-controls__select select:hover:not(:disabled) {
+  border-color: var(--text);
+}
+
+.viewer-controls__select select:disabled {
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: default;
+  opacity: 1;
+}
+
+.viewer-controls__select option {
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* A small arrow drawn with two borders: the list opens here. */
+.viewer-controls__select::after {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  width: 6px;
+  height: 6px;
+  margin-top: -5px;
+  border: solid var(--muted);
+  border-width: 0 1px 1px 0;
+  content: '';
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+/* ---- notes: one small grey sentence ---- */
+
+.viewer-controls__note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+/* Something did not work: the text colour, so it is not overlooked. */
+.viewer-controls__note--problem {
+  color: var(--text);
+}
+
+/* A note with nothing to say takes no room, but stays where a screen reader will hear it when it speaks. */
+.viewer-controls__note:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.viewer-controls__fold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* ---- panel: stacked, for a column 280px to 600px wide ---- */
+
+.viewer-controls--panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.viewer-controls--panel .viewer-controls__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The three buttons share the row; none is ever narrower than its words. */
+.viewer-controls--panel .viewer-controls__buttons .viewer-controls__button {
+  flex: 1 1 0;
+  min-width: max-content;
+  padding: 0 var(--space-1);
+}
+
+/* ---- bar: one row of finger-sized controls along the bottom of a phone ---- */
+
+.viewer-controls--bar {
+  position: relative;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.viewer-controls--bar .viewer-controls__row {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  /* Room for the home indicator on phones without a button. */
+  padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
+}
+
+.viewer-controls--bar .viewer-controls__form {
+  flex: 1 1 auto;
+}
+
+.viewer-controls--bar .viewer-controls__button,
+.viewer-controls--bar .viewer-controls__input,
+.viewer-controls--bar .viewer-controls__select select {
+  min-height: var(--touch-height);
+  height: var(--touch-height);
+}
+
+.viewer-controls--bar .viewer-controls__row .viewer-controls__button {
+  flex: none;
+  padding: 0 var(--space-3);
+}
+
+/* Typing in a field must not make an iPhone zoom the page: it does below 16px. */
+.viewer-controls--bar .viewer-controls__input,
+.viewer-controls--bar .viewer-controls__select select {
+  font-size: max(16px, var(--text-size));
+}
+
+/* The id field never gets narrower than an id with a little air (four characters and two to spare),
+   however large the text is set and however little room the bar has (a phone on its side). */
+.viewer-controls--bar .viewer-controls__input {
+  min-width: calc(6ch + 2 * var(--space-2) + 2px);
+}
+
+/* The pop-up behind "More": lies over the bottom of the viewer, just above
+   the bar, so opening it does not resize the picture. */
+.viewer-controls__more {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  /* A low window (a phone on its side): never taller than the room above the bar; it scrolls instead. */
+  max-height: calc(100dvh - 4 * var(--touch-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* An upright phone: the bar under the pop-up has two rows, and the entry's name is at the top of the
+   viewer. The pop-up stops short of that name, so that what the controls change can still be seen at
+   the largest text size on the smallest phone; what does not fit is reached by scrolling the pop-up. */
+@media (width < 840px) {
+  .viewer-controls__more {
+    max-height: calc(100dvh - 6.5 * var(--touch-height));
+  }
+}
+
+/* The three buttons share a row when their words fit and wrap when they do not (a narrow phone, a larger
+   text size): a button is never narrower than its label. */
+.viewer-controls__more .viewer-controls__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.viewer-controls__more .viewer-controls__buttons .viewer-controls__button {
+  flex: 1 1 0;
+  min-width: max-content;
+}
+
+/* Drawing style and colouring side by side, so the pop-up covers less of the structure. A name that is too
+   long for half the width is cut with "…" in the closed box; the open list shows it whole. */
+.viewer-controls__more .viewer-controls__choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* "Working…" inside the pop-up (it covers the viewer's own line). */
+.viewer-controls__working {
+  color: var(--text);
+}
+
+.viewer-controls__more .viewer-controls__fold .viewer-controls__button {
+  align-self: flex-start;
+  padding: 0 var(--space-3);
+}
+
+/* High-contrast mode (Windows "contrast themes"): "on" is marked with a
+   background colour, which the browser would remove. */
+@media (forced-colors: active) {
+  .viewer-controls__button[aria-pressed='true'],
+  .viewer-controls__button[aria-expanded='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

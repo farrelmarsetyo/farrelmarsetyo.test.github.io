@@ -6,7 +6,9 @@ import {
   checkFoldable,
   checkFoldableChains,
   computeContacts,
+  describeTrimmedEnds,
   estimateCalibration,
+  trimUntracedEnds,
 } from './buildGoModel';
 import { pdbToGoModel } from './pdbToGoModel';
 import { atomLine, backboneLines, toyHairpin, toyResidue } from './testHelpers';
@@ -192,11 +194,38 @@ describe('friendly errors', () => {
   });
 
   it('missing C-alpha, naming the residue', () => {
+    // Inside the chain: a hole the chain cannot be traced through.
     const residues = toyHairpin();
-    residues[11] = { name: 'GLY', resSeq: 12, iCode: '', atoms: [{ name: 'N', element: 'N', x: 0, y: 3.8, z: 0 }] };
+    residues[5] = { name: 'GLY', resSeq: 6, iCode: '', atoms: [{ name: 'N', element: 'N', x: 0, y: 3.8, z: 0 }] };
     const e = errorOf(() => buildGoModel(residues, meta));
     expect(e.code).toBe('MISSING_CA');
-    expect(e.message).toBe('Residue 12 (GLY) has no C-alpha atom, so the chain cannot be traced through it.');
+    expect(e.message).toBe('Residue 6 (GLY) has no C-alpha atom, so the chain cannot be traced through it.');
+  });
+
+  it('a last (or first) residue without a C-alpha is left out, not a reason to refuse: the chain ends one residue earlier', () => {
+    const whole = buildGoModel(toyHairpin(), meta);
+    const residues = toyHairpin();
+    residues[11] = { name: 'GLY', resSeq: 12, iCode: '', atoms: [{ name: 'N', element: 'N', x: 0, y: 3.8, z: 0 }] };
+    const model = buildGoModel(residues, meta);
+    expect(model.n).toBe(11);
+    expect(Array.from(model.native)).toHaveLength(33);
+    // The beads that are left are the same residues, in the same shape (only the centre moves with one bead fewer).
+    for (let i = 0; i < 10; i++) {
+      const d = (m: typeof model): number => Math.hypot(m.native[3 * i + 3] - m.native[3 * i], m.native[3 * i + 4] - m.native[3 * i + 1], m.native[3 * i + 5] - m.native[3 * i + 2]);
+      expect(d(model)).toBeCloseTo(d(whole), 9);
+    }
+    // No contact points at the residue that is gone.
+    for (const index of model.contacts) expect(index).toBeLessThan(11);
+    expect(trimUntracedEnds(residues)).toMatchObject({ start: [], end: [{ resSeq: 12 }] });
+    expect(describeTrimmedEnds(trimUntracedEnds(residues))).toBe('The residue GLY 12 at the end of the chain has no C-alpha atom in the file, so the model leaves it out.');
+    expect(describeTrimmedEnds(trimUntracedEnds(toyHairpin()))).toBe('');
+  });
+
+  it('a chain in which no residue has a C-alpha is refused, naming the first one', () => {
+    const none = toyHairpin().map((r) => ({ ...r, atoms: r.atoms.filter((a) => a.name !== 'CA') }));
+    const e = errorOf(() => buildGoModel(none, meta));
+    expect(e.code).toBe('MISSING_CA');
+    expect(e.message).toContain(`Residue ${none[0].resSeq}`);
   });
 
   it('does not mistake a calcium ion called CA for a C-alpha', () => {
@@ -274,8 +303,14 @@ describe('checkFoldable', () => {
     expect(short.reason).toContain('only 5 residues');
 
     const noCa = toyHairpin();
-    noCa[0] = { ...noCa[0], atoms: [] };
+    noCa[4] = { ...noCa[4], atoms: [] };
     expect(checkFoldable(noCa).reason).toContain('has no C-alpha atom');
+
+    // At an end it is not a hole: the same answer as buildGoModel(), which leaves that residue out.
+    const frayed = toyHairpin();
+    frayed[0] = { ...frayed[0], atoms: [] };
+    expect(checkFoldable(frayed)).toEqual({ ok: true });
+    expect(buildGoModel(frayed, meta).n).toBe(11);
   });
 
   it('accepts 120 residues and rejects 121', () => {

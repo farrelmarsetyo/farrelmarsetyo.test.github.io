@@ -14,3 +14,25 @@ export function focusableIn(root: HTMLElement): HTMLElement[] {
     (element) => !element.hasAttribute('inert') && element.closest('[inert]') === null && element.getClientRects().length > 0,
   );
 }
+
+/**
+ * A button that is about to disappear was pressed (the message it belonged to
+ * goes away, or the part of the page it sat in is swapped for another). The
+ * keyboard would be left on nothing, and the next Tab would start from the
+ * top of the page. Call this after the press: once the page has been redrawn,
+ * and only if the keyboard really was left on nothing, it is put on what
+ * `target` returns.
+ */
+export function keepKeyboardPlace(target: () => HTMLElement | null | undefined): void {
+  if (typeof document === 'undefined' || typeof requestAnimationFrame !== 'function') return;
+  const lost = (): boolean => {
+    const active = document.activeElement;
+    return active === null || active === document.body || !active.isConnected || active.getClientRects().length === 0;
+  };
+  // Two frames: the first lets the parts redraw, the second sees the result.
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (lost()) target()?.focus({ preventScroll: true });
+    }),
+  );
+}

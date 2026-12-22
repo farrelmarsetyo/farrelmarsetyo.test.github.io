@@ -25,6 +25,11 @@ function onClick(event: MouseEvent<HTMLElement>): void {
   // Files, pictures and unknown addresses are left to the browser.
   if (place.route.kind === 'not-found') return;
   event.preventDefault();
+  // "/view/1UBQ/": a link to a structure. It opens the molecule viewer and leaves the page that is being read where it is.
+  if (place.view !== null && !url.searchParams.has('view')) {
+    router.navigate({ view: place.view });
+    return;
+  }
   router.navigate({ path: place.route.path, view: url.searchParams.has('view') ? place.view : undefined, hash: place.hash });
 }
 

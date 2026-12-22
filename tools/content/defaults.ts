@@ -213,6 +213,8 @@ export const DEFAULT_WORDING = {
     groupActions: 'Actions',
     foldProtein: 'Fold {protein}',
     viewProtein: 'View {protein} in the molecule viewer',
+    viewMode: 'View mode',
+    foldMode: 'Fold mode',
     openCv: 'Open CV',
     lightTheme: 'Light theme',
     darkTheme: 'Dark theme',
@@ -333,9 +335,11 @@ export const DEFAULT_WORDING = {
     loading: 'Loading',
     still: 'Folded',
     folding: 'Folding',
+    checking: 'Checking the fold',
     folded: 'Folded',
     unfolding: 'Unfolding',
     unfolded: 'Unfolded',
+    restarting: 'The fold did not hold. Starting over',
     pulling: 'Pulling',
     challenge: 'Your turn',
     won: 'You folded it',
@@ -369,30 +373,113 @@ export const DEFAULT_WORDING = {
   // View mode: the molecule viewer.
   viewer: {
     title: 'Molecule viewer',
+    browserTitle: '{id} in the molecule viewer',
+    // The two-option switch in the corner of the middle column.
+    modeLabel: 'Fold a protein or view a structure',
+    modeFold: 'Fold',
+    modeView: 'View',
+    // The controls.
+    controlsLabel: 'Viewer controls',
     pdbIdLabel: 'PDB id',
     pdbIdPlaceholder: 'for example 1UBQ',
     load: 'Load',
-    loading: 'Loading {id}',
     representation: 'Drawing style',
     cartoon: 'Cartoon',
-    ballAndStick: 'Ball and stick',
-    spacefill: 'Spacefill',
     surface: 'Surface',
+    ballAndStick: 'Ball and stick',
     colouring: 'Colouring',
     colourByChain: 'By chain',
     colourBySecondaryStructure: 'By secondary structure',
-    colourByResidue: 'By residue type',
-    colourByElement: 'By element',
-    colourRainbow: 'Rainbow, start to end',
+    colourByBFactor: 'By B-factor',
     spin: 'Spin',
     reset: 'Reset view',
     screenshot: 'Save picture',
-    foldThisOne: 'Fold this one',
-    errorInvalidId: 'I can\'t use {id} as a PDB id. A PDB id has 4 characters, for example 1UBQ.',
+    screenshotFailed: 'The picture could not be saved. Try again.',
+    screenshotSaved: 'The picture was saved as {file}.',
+    simplifiedNote:
+      'This structure is very large, so only a simple outline of its chains is drawn. The drawing style cannot be changed for it.',
+    noBFactorsNote: 'This entry has no B-factors, so this colouring shows a single colour.',
+    // What the middle column says.
+    empty:
+      'Type the PDB id of a structure (4 characters, for example 1UBQ) into the PDB id field and press the button next to it. Almost every entry of the Protein Data Bank can be shown. A few are too large for a browser.',
+    emptySidebarsHidden: 'The viewer is empty. Press "{button}" to get the PDB id field back.',
+    downloading: 'Fetching {id} from the Protein Data Bank…',
+    starting: 'Getting the viewer ready for {id}…',
+    viewerSlow:
+      'The viewer itself is still on its way. It is a large download (about 1 MB), so it takes a while on a slow connection. If nothing changes, check the internet connection and reload the page.',
+    reload: 'Reload the page',
+    drawing: 'Drawing {id}…',
+    shown: '{id} is shown.',
+    working: 'Working…',
+    entryLink: '{id} at the Protein Data Bank',
+    facts: 'Chains {chains} · Residues {residues} · Atoms {atoms}',
+    modelOneOf: 'Model 1 of {models} is shown.',
+    hovered: '{residue} {number}, chain {chain}',
+    // For screen readers: the name and the description of the 3D view.
+    canvasLabel: '3D structure of {id}',
+    description:
+      'PDB entry {id}: {title}. Chains: {chains}. Residues: {residues}. Atoms: {atoms}. Drawing style: {style}. Colouring: {colouring}.',
+    descriptionLigands: 'Other molecules shown: {names}.',
+    keyboardHelp: 'Arrow keys turn the structure. Plus and minus zoom in and out. 0 or Home resets the view.',
+    // When a structure cannot be shown.
+    errorInvalidId:
+      'I can\'t use "{id}" as a PDB id. A PDB id has 4 characters and starts with a digit, for example 1UBQ.',
     errorNotFound: 'The Protein Data Bank has no entry called {id}. Check the id and try again.',
     errorNetwork:
       'I could not reach the Protein Data Bank. Check the internet connection and try again.',
-    errorTooLarge: 'The structure {id} is too large to show here. Try a smaller one.',
+    errorTooLargeCanShow:
+      '{id} is a very large structure. I can show a simple outline of its chains; that takes a little longer to load.',
+    errorTooLargeSize: 'The file is about {megabytes} MB.',
+    errorTooLargeRefused:
+      '{id} is too large to show in a browser. Open it at the Protein Data Bank instead, or try a smaller structure.',
+    errorNotAStructure:
+      'What the Protein Data Bank sent for {id} is not a structure file I can read. Try again, or try another id.',
+    errorNoWebgl: 'This browser cannot show 3D structures. You can still open {id} at the Protein Data Bank.',
+    errorViewerFailed: 'The viewer could not be loaded. Check the internet connection and try again.',
+    showAnyway: 'Show the outline',
+    tryAgain: 'Try again',
+    // "Fold this one": offered for a single protein chain without gaps that is short enough.
+    foldThisOne: 'Fold this one',
+    foldThisOneHint:
+      'Folds this protein with settings that are estimated automatically. It may fold poorly, or not at all.',
+    foldThisOneHintBundled:
+      'This protein comes with the site, so it folds with the settings that were measured for it.',
+    foldBuilding: 'Building the model…',
+    foldFailed: 'I could not build a folding model from {id}. The structure is still here in the viewer.',
+    cannotFoldNoProtein: 'This one cannot be folded here, because the entry has no protein chain.',
+    cannotFoldMultipleChains:
+      'This one cannot be folded here, because it has {chains} protein chains and the simulation folds a single chain.',
+    cannotFoldTooLong:
+      'This one cannot be folded here, because its chain has {residues} residues and the simulation takes at most {limit}.',
+    cannotFoldTooShort: 'This one cannot be folded here, because its chain has only {residues} residues, too few to fold.',
+    cannotFoldGapRange:
+      'This one cannot be folded here, because residues {from} to {to} are missing in this entry and the simulation needs a chain without gaps.',
+    cannotFoldGapOne:
+      'This one cannot be folded here, because residue {number} is missing in this entry and the simulation needs a chain without gaps.',
+    cannotFoldGap:
+      'This one cannot be folded here, because residues are missing from its chain and the simulation needs a chain without gaps.',
+    cannotFoldMissingAtom:
+      'This one cannot be folded here, because one of its residues has no position for its alpha carbon atom in this entry, and the simulation needs that atom of every residue.',
+    cannotFoldNucleicAcid:
+      'This one cannot be folded here, because its protein chain comes together with DNA or RNA and the simulation folds a protein chain on its own.',
+    cannotFoldTooLarge:
+      'This one cannot be folded here, because the structure is far larger than a single chain of {limit} residues.',
+    cannotFoldOther: 'This one cannot be folded here, because I could not build a folding model from its file.',
+    foldCheckFailed:
+      'I could not check whether this one can be folded here, because a part of this site did not load. Check the internet connection and check again.',
+    foldCheckAgain: 'Check again',
+    // After "Fold this one": the folding simulation of a protein that came from the viewer.
+    foldNoSimulation: 'The folding simulation is not running in this browser, so this structure cannot be folded here.',
+    fromViewerDetail: '{n} residues · from the viewer',
+    estimatedNote: 'Settings for {id} were estimated automatically, not checked by hand.',
+    notFoldedYet: 'This one has not folded yet. Automatic settings do not suit every protein. Try again or pick another.',
+    foldTryAgain: 'Try again',
+    aboutEstimated:
+      'The simulation settings for this protein were estimated automatically from its length and the number of contacts in its structure. Nobody has measured them or checked them by hand, so it may fold slowly or not at all.',
+    aboutEndLeftOut:
+      'One residue at an end of the chain ({residues}) has no position for its alpha carbon atom in this entry, so the folding model leaves it out. That is why the fold view counts one residue fewer than the viewer.',
+    aboutEndsLeftOut:
+      '{n} residues at the ends of the chain ({residues}) have no position for their alpha carbon atom in this entry, so the folding model leaves them out. That is why the fold view counts {n} residues fewer than the viewer.',
   },
 
   // How dates are written. {day}, {month} and {year} are filled in.

@@ -6,10 +6,12 @@
  *    column scrolls back to its top (or to the heading named after "#");
  *    after the browser's Back button it returns to the card that was opened;
  *  - on a phone, the sheet comes up on the content;
- *  - the protein is told whether the address asks for the molecule viewer.
+ *  - the middle of the site follows the address: the folding simulation, or
+ *    the molecule viewer with the PDB entry the address names; on a phone the
+ *    sheet steps aside when a structure is opened, so it can be seen.
  */
 import { useEffect, useRef } from 'react';
-import { router, routes, useLocation, useNavigation } from '../../routing';
+import { EMPTY_VIEW, followViewAddress, router, routes, useLocation, useNavigation } from '../../routing';
 import { currentBreakpoint } from '../../state/breakpoint';
 import { layoutCommands, layoutStore } from '../../state/layoutStore';
 import { proteinStore } from '../../state/proteinStore';
@@ -69,9 +71,25 @@ export function useRouteEffects(): void {
     document.title = routes.titleFor(location);
   }, [location]);
 
-  // Milestone 4 shows the molecule viewer when mode is 'view'. Until then only the state is kept.
+  // Fold mode or View mode, and which structure the viewer shows: the address says.
+  const shownView = useRef<string | null>(null);
+  const sheetPutAway = useRef(false);
   useEffect(() => {
     proteinStore.setState({ mode: view === null ? 'fold' : 'view' });
+    followViewAddress(view);
+    const before = shownView.current;
+    shownView.current = view;
+    if (currentBreakpoint() !== 'phone') return;
+    // Phones: a structure was asked for (a link, "Show structure", a command) while the sheet
+    // covers the middle. Put the sheet away so the structure can be seen.
+    if (view !== null && view !== EMPTY_VIEW && view !== before && sheetNow().open) {
+      layoutStore.setState({ sheetOpen: false, sheetTab: sheetNow().tab });
+      sheetPutAway.current = true;
+    } else if (view === null && before !== null && sheetPutAway.current) {
+      // The Back button out of the viewer: the page is there again with its sheet, as it was left.
+      sheetPutAway.current = false;
+      if (router.getNavigation().kind === 'pop') layoutStore.setState({ sheetOpen: true, sheetTab: sheetNow().tab });
+    }
   }, [view]);
 
   const previous = useRef({ path: route.path, view, sequence });

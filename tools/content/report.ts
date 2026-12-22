@@ -5,7 +5,7 @@
 // line. It never contains a stack trace.
 
 import { appendFileSync } from 'node:fs';
-import { posix, relative, sep } from 'node:path';
+import { isAbsolute, posix, relative, sep } from 'node:path';
 import type { SiteContent } from '../../src/content/types.ts';
 import type { Message, MessageLevel } from './messages.ts';
 import { plural } from './text.ts';
@@ -164,9 +164,13 @@ export function printReport(
   env: NodeJS.ProcessEnv = process.env,
   print: (text: string) => void = (text) => console.log(text),
 ): void {
-  print(formatReport(messages, site));
-  if (!env.GITHUB_ACTIONS) return;
   const root = env.GITHUB_WORKSPACE ?? process.cwd();
+  // The heading names the folder that was read: "my-site" for the site's own, the whole path for a
+  // folder somewhere else (a test copy), so nobody takes one report for the other.
+  const inside = relative(root, contentDir);
+  const folderName = (inside === '' || inside.startsWith('..') || isAbsolute(inside) ? contentDir : inside).split(sep).join('/').replace(/\/+$/, '');
+  print(formatReport(messages, site, { folderName }));
+  if (!env.GITHUB_ACTIONS) return;
   for (const line of githubAnnotations(messages, relative(root, contentDir) || '.')) print(line);
   if (env.GITHUB_STEP_SUMMARY) {
     try {

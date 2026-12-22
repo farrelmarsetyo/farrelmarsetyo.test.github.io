@@ -19,8 +19,11 @@ import './FoldReadout.css';
 /** A space as wide as a digit, so the "Å" does not jump when the RMSD goes from 9.9 to 10.0. */
 const FIGURE_SPACE = '\u2007';
 
-/** Phases that are not read aloud: they come and go with every drag, or say nothing new. */
-const QUIET_PHASES: readonly ProteinPhase[] = ['loading', 'pulling'];
+/**
+ * Phases that are not read aloud: they come and go with every drag, or say nothing new.
+ * 'checking' lasts a second or two and is followed by "Folded" (or by "Folding" again): that is what is read.
+ */
+const QUIET_PHASES: readonly ProteinPhase[] = ['loading', 'pulling', 'checking'];
 
 /** Read a colour variable as it applies to the canvas. */
 function colour(style: CSSStyleDeclaration, name: string, fallback: string): string {

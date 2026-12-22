@@ -31,11 +31,13 @@
 
   /* The bar draws the line above the controls itself, and the row with the
      name below carries the room for the phone's home indicator. */
-  .mobile-bar__controls .fold-controls--bar {
+  .mobile-bar__controls .fold-controls--bar,
+  .mobile-bar__controls .viewer-controls--bar {
     border-top: 0;
   }
 
-  .mobile-bar__controls .fold-controls--bar .fold-controls__row {
+  .mobile-bar__controls .fold-controls--bar .fold-controls__row,
+  .mobile-bar__controls .viewer-controls--bar .viewer-controls__row {
     padding-bottom: 0;
   }
 
@@ -189,14 +191,24 @@
   }
 
   /* Here the controls are the last row again and keep their own room for the home indicator. */
-  .mobile-bar__controls .fold-controls--bar .fold-controls__row {
+  .mobile-bar__controls .fold-controls--bar .fold-controls__row,
+  .mobile-bar__controls .viewer-controls--bar .viewer-controls__row {
     padding-bottom: max(var(--space-2), env(safe-area-inset-bottom, 0px));
   }
 
   /* The pop-up behind "More" is as wide as the controls, not as the screen: give it sides. */
-  .mobile-bar__controls .fold-controls__more {
+  .mobile-bar__controls .fold-controls__more,
+  .mobile-bar__controls .viewer-controls__more {
     border-right: 1px solid var(--line);
     border-left: 1px solid var(--line);
+  }
+
+  /* The viewer's pop-up is at least wide enough for its two drop-downs and three buttons to sit side by
+     side (the controls' own column can be much narrower than that). It keeps its right edge and grows
+     to the left, over the bottom of the viewer. */
+  .mobile-bar__controls .viewer-controls__more {
+    left: auto;
+    width: max(100%, min(40ch, 100vw - 12ch));
   }
 
   /* The sheet does not cover this row, so the controls step aside while it is up

@@ -79,14 +79,20 @@ src/
                 (the Fold mode labels are read in content/foldWording.ts)
   commands/     the list of things the Ctrl+K palette can do
   routing/      URL <-> what is shown. Every item has its own URL.
-                routing/viewMode.ts switches the "Show structure" button on.
-  state/        small stores (theme, layout, protein)
+                ?view=<PDB id> and /view/<PDB id>/ open the molecule viewer.
+  state/        small stores (theme, layout, protein, viewer)
   protein/      Three.js fold view. Lazy chunk. Only this and viewer/ import three.
   viewer/       Mol* viewer. Lazy chunk, loaded when View mode is first opened.
+                engine/MoleculeViewer.ts is the only file that imports molstar.
   simulation/   the physics. Has its own README: Farrel does not need to open it.
+                model/ also reads mmCIF files to build a model for "Fold this
+                one"; the settings for such a protein are estimated, and
+                calibration/results/foldthisone.json records how well that works.
 tools/
   content/      reads my-site/, validates, writes friendly messages, resizes images
-  build/        checks the size of the JavaScript needed to open the site
+  build/        checks the size of the JavaScript needed to open the site and
+                writes 404.html (a copy of the start page) so that /view/<id>/
+                and item addresses open on GitHub Pages
   prerender/    writes an HTML file for every route
   structures/   builds the bundled protein models from PDB files
 ```
@@ -99,7 +105,10 @@ tools/
   checks this.
 - The protein canvas never remounts on navigation.
 - Honesty: Fold mode is a real Cα Gō-model simulation. Never replace it with a
-  canned animation or add hidden steering forces. The "About this simulation"
+  canned animation or add hidden steering forces. The fold view may hold a
+  status word on screen for a moment, but never changes the simulation to do
+  so. "Fold this one" must keep saying its settings were estimated, and must
+  say so plainly when a protein does not fold. The "About this simulation"
   text must keep saying: one bead per residue, built from the known final
   structure (does not predict folding from sequence), time is not real time,
   with the PDB entries cited.

@@ -82,7 +82,7 @@ function HeatSlider({ disabled }: { disabled: boolean }): JSX.Element {
 
 /** Unfold, or "Fold again" once the chain is open. */
 function UnfoldButton({ disabled }: { disabled: boolean }): JSX.Element {
-  const open = useProteinStore((s) => s.phase === 'unfolded' || s.phase === 'unfolding');
+  const open = useProteinStore((s) => s.phase === 'unfolded' || s.phase === 'unfolding' || s.phase === 'restarting');
   return (
     <button className="fold-controls__button" type="button" disabled={disabled} onClick={open ? proteinCommands.refold : proteinCommands.unfold}>
       {open ? foldWording.controls.refold : foldWording.controls.unfold}

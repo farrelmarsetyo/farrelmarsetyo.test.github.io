@@ -1,5 +1,6 @@
 // MobileBar: on a phone, the bar at the bottom of the screen. It holds the
-// protein's controls, the name (a link to the start page, which on a phone is
+// controls of what the middle shows (the folding protein, or the molecule
+// viewer in View mode), the name (a link to the start page, which on a phone is
 // the protein) with one line about Farrel under it, and the "Get started"
 // button that brings up the sheet with the menu and the content. While the
 // sheet is up the button says "Close" and the protein's controls are out of
@@ -19,7 +20,7 @@ import { useSheet } from '../MobileSheet/useSheet';
 import './MobileBar.css';
 
 export interface MobileBarProps {
-  /** The protein's controls in their bar shape (the Shell passes <FoldControls variant="bar" />). */
+  /** The controls of what the middle shows, in their bar shape (the Shell passes <FoldControls variant="bar" />, or <ViewerControls variant="bar" /> in View mode). */
   children: ReactNode;
 }
 

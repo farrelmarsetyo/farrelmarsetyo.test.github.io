@@ -238,7 +238,9 @@ export type DirectorSim = Pick<
 >;
 
 /** The store fields the director writes. (FoldStage writes q, rmsd, the Q history, hovered and capability.) */
-export type DirectorPatch = Partial<Pick<ProteinState, 'proteinId' | 'heat' | 'paused' | 'phase' | 'challenge' | 'source' | 'error'>>;
+export type DirectorPatch = Partial<
+  Pick<ProteinState, 'proteinId' | 'heat' | 'paused' | 'phase' | 'challenge' | 'source' | 'error' | 'proteins' | 'estimated' | 'foldStalled' | 'challengeOffered'>
+>;
 
 export interface DirectorHost {
   readonly sim: DirectorSim;

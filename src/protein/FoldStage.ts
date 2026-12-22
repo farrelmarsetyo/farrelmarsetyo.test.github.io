@@ -205,6 +205,8 @@ export class FoldStage {
   private pixelRatio = 1;
   /** The container's size or the screen's pixel density changed: applied at the start of the next frame. */
   private sizeDirty = false;
+  /** hold() was called: the canvas is on the page but hidden, and nothing runs until mount(). */
+  private held = false;
   /** window.devicePixelRatio as it was when the canvas was last sized. */
   private density = 0;
   private contextLost = false;
@@ -317,6 +319,7 @@ export class FoldStage {
       container.append(this.canvas, this.label);
       this.resizeObserver?.observe(container);
     }
+    this.held = false;
     this.refreshTheme();
     this.sizeDirty = true;
     this.applySize();
@@ -325,7 +328,18 @@ export class FoldStage {
     this.startLoop();
   }
 
-  /** Take the canvas off the page for now. The simulation and rendering hold until mount() is called again. */
+  /**
+   * The area the canvas sits in is hidden for now (the molecule viewer is shown in its place): stop
+   * drawing and hold the simulation exactly where it is. The canvas stays where it is on the page.
+   * mount() with the same container carries on.
+   */
+  hold(): void {
+    this.held = true;
+    this.stopLoop();
+    this.director?.setSuspended(true);
+  }
+
+  /** Take the canvas off the page (the part that showed it is gone). The simulation and rendering hold until mount() is called again. */
   unmount(): void {
     this.stopLoop();
     this.resizeObserver?.disconnect();
@@ -435,6 +449,11 @@ export class FoldStage {
     startChallenge: () => this.director?.startChallenge(),
     stopChallenge: () => this.director?.stopChallenge(),
     playFolding: () => this.director?.playFolding(),
+    loadCustom: (model) => {
+      if (!this.director) return Promise.resolve(false);
+      this.endPull();
+      return this.director.loadCustom(model);
+    },
   };
 
   // ---- simulation -> stage ----------------------------------------------------------
@@ -633,6 +652,7 @@ export class FoldStage {
   private readonly onVisibility = (): void => {
     if (document.hidden) this.stopLoop();
     else if (this.container) this.startLoop();
+    // (startLoop() does nothing while the stage is held.)
   };
 
   private readonly onContextLost = (event: Event): void => {
@@ -646,7 +666,7 @@ export class FoldStage {
   };
 
   private startLoop(): void {
-    if (this.running || this.disposed || !this.renderer || !this.container || document.hidden) return;
+    if (this.running || this.held || this.disposed || !this.renderer || !this.container || document.hidden) return;
     this.running = true;
     this.lastFrameAt = NaN;
     this.governor.reset();

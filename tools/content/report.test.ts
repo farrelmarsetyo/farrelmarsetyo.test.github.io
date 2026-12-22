@@ -86,4 +86,15 @@ describe('the report', () => {
     printReport(MESSAGES, undefined, '/somewhere/my-site', {}, (text) => printed.push(text));
     expect(printed).toHaveLength(1);
   });
+
+  it('names the folder that was read: "my-site" for the site\'s own, the whole path for a copy somewhere else', () => {
+    const heading = (contentDir: string): string => {
+      const printed: string[] = [];
+      printReport(MESSAGES, undefined, contentDir, {}, (text) => printed.push(text));
+      return printed[0].split('\n')[0];
+    };
+    expect(heading(join(process.cwd(), 'my-site'))).toBe('Content check of my-site/');
+    const elsewhere = join(tmpdir(), 'a-test-copy', 'site-a');
+    expect(heading(elsewhere)).toBe(`Content check of ${elsewhere.split('\\').join('/')}/`);
+  });
 });

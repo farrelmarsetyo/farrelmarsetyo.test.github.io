@@ -8,6 +8,7 @@ export { RouterProvider, useLocation, useNavigation, useRoute } from './RouterPr
 export type { RouterProviderProps } from './RouterProvider';
 export { router, routes } from './router';
 export type { NavigateOptions, NavigateTarget, NavigationKind } from './router';
-export { cleanPath, cleanViewId, createRoutes, isPdbId } from './routes';
+export { EMPTY_VIEW, cleanPath, cleanViewId, createRoutes, isPdbId } from './routes';
 export type { LinkTarget, PageId, Route, Routes, SiteLocation } from './routes';
 export { VIEW_MODE_AVAILABLE } from './viewMode';
+export { followViewAddress, leaveViewer, openViewer, showInViewer } from './viewerRoute';

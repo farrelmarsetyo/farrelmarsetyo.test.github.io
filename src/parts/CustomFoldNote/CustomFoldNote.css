@@ -1,0 +1,51 @@
+/* CustomFoldNote: the note over a protein that came from the molecule viewer.
+   Colours, typeface and text size come from my-site/settings.yml; gaps are
+   the shared steps of src/parts/shared/base.css.
+   Safe to change: where it sits, its width and the gaps. */
+
+.custom-fold-note {
+  position: absolute;
+  left: var(--space-4);
+  bottom: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: min(352px, calc(100% - 2 * var(--space-4)));
+  font-size: var(--text-small);
+  line-height: 1.5;
+  /* The note lies over the protein: the pointer goes through it, except on its button. */
+  pointer-events: none;
+}
+
+.custom-fold-note p {
+  margin: 0;
+}
+
+.custom-fold-note__estimated {
+  color: var(--muted);
+}
+
+/* The plain "has not folded yet" sentence: full text colour, above the quiet line. */
+.custom-fold-note__stalled {
+  margin-bottom: var(--space-1);
+  color: var(--text);
+}
+
+.custom-fold-note__again {
+  pointer-events: auto;
+}
+
+/* Phones: clear of a rounded corner, and a little closer to the edge. */
+@media (width < 1100px) {
+  .custom-fold-note {
+    left: max(var(--space-3), env(safe-area-inset-left, 0px));
+    bottom: var(--space-3);
+    max-width: calc(100% - 2 * var(--space-3));
+  }
+
+  /* A finger needs a taller button than a mouse. */
+  .custom-fold-note__again {
+    min-height: var(--touch-height);
+  }
+}

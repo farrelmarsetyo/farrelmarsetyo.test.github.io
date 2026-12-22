@@ -1,19 +1,27 @@
 // AboutSimulation: the "About this simulation" button and the window it opens.
 // The window says, in plain language, what the simulation is and is not, what
 // pulling, the heat slider and "Fold it yourself" change in it, what the two
-// numbers mean, and which published structures the proteins come from.
+// numbers mean, and which published structures the proteins come from. A
+// structure the visitor brought over from the molecule viewer ("Fold this
+// one") is cited there too, with a sentence saying that its settings were
+// estimated automatically and not checked by hand.
 // Safe to change: the look in AboutSimulation.css. The text is the page
 // my-site/pages/about-this-simulation.md; the few labels around it are in
-// my-site/wording.yml (simulation-info).
+// my-site/wording.yml (simulation-info; the sentences about estimated settings
+// and about a chain end the model leaves out are "about-estimated",
+// "about-end-left-out" and "about-ends-left-out" in the group viewer).
 // Do not: type a title, citation or DOI here. They are copied from the PDB
 // entries when the structures are built (npm run structures) and read from
 // there, so they cannot drift from the source.
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { JSX, MouseEvent } from 'react';
 import { pages, proteinName, wording } from '../../content';
+import { customFoldWords, endsLeftOutNote } from '../../content/customFoldWording';
 import { fillWording, foldWording } from '../../content/foldWording';
 import { BUNDLED_MODELS, loadBundledModel } from '../../simulation/data';
 import type { ModelSource } from '../../simulation/types';
+import { isCustomProtein } from '../../state/proteinStore';
+import type { ProteinInfo } from '../../state/proteinStore';
 import { useProteinStore } from '../../state/useProteinStore';
 import { Glyph } from '../shared/Glyph';
 import { doiUrl, pdbEntryUrl } from '../shared/pdbLinks';
@@ -21,9 +29,23 @@ import { VisuallyHidden } from '../shared/VisuallyHidden';
 import './AboutSimulation.css';
 
 /** One published structure, as its PDB entry describes it. */
-export interface AboutSource extends Pick<ModelSource, 'pdbId' | 'title' | 'citation' | 'doi'> {
+export interface AboutSource extends Pick<ModelSource, 'pdbId' | 'title' | 'citation' | 'doi' | 'endsLeftOut'> {
   /** The protein's everyday name, e.g. "Villin headpiece". */
   name?: string;
+  /**
+   * True for a structure from the molecule viewer: its simulation settings
+   * were estimated automatically, and the window says so under its reference.
+   */
+  estimated?: boolean;
+}
+
+/** The sources of the structures the visitor brought over from the molecule viewer during this visit. */
+export function customAboutSources(proteins: readonly ProteinInfo[]): AboutSource[] {
+  return proteins.filter(isCustomProtein).map((protein) => {
+    const source = protein.model.source;
+    // No everyday name: the entry's own title is shown, as the Protein Data Bank has it.
+    return { pdbId: source.pdbId === '' ? protein.id : source.pdbId, title: source.title, citation: source.citation, doi: source.doi, endsLeftOut: source.endsLeftOut, estimated: true };
+  });
 }
 
 /** The sources of all bundled proteins, read from the bundled structure files. */
@@ -65,8 +87,8 @@ export function AboutSimulationText({ sources }: AboutSimulationTextProps): JSX.
                   <VisuallyHidden> ({wording.accessibility.externalLink})</VisuallyHidden>
                 </a>
               </p>
-              <p className="about-simulation__entry">{source.title}</p>
-              <p className="about-simulation__entry">{source.citation}</p>
+              {source.title ? <p className="about-simulation__entry">{source.title}</p> : null}
+              {source.citation ? <p className="about-simulation__entry">{source.citation}</p> : null}
               {source.doi ? (
                 <p className="about-simulation__entry">
                   <a href={doiUrl(source.doi)} target="_blank" rel="noopener noreferrer">
@@ -75,6 +97,11 @@ export function AboutSimulationText({ sources }: AboutSimulationTextProps): JSX.
                     <VisuallyHidden> ({wording.accessibility.externalLink})</VisuallyHidden>
                   </a>
                 </p>
+              ) : null}
+              {source.estimated ? <p className="about-simulation__entry about-simulation__estimated">{customFoldWords.aboutEstimated}</p> : null}
+              {/* The model is shorter than the entry: say so, or the two residue counts look like a mistake. */}
+              {source.endsLeftOut && source.endsLeftOut.length > 0 ? (
+                <p className="about-simulation__entry about-simulation__estimated">{endsLeftOutNote(source.endsLeftOut)}</p>
               ) : null}
             </li>
           ))}
@@ -92,6 +119,10 @@ export function AboutSimulation(): JSX.Element {
   // Until the full list has arrived, the protein that is showing is cited from what the stage already knows.
   const current = useProteinStore((s) => s.source);
   const currentName = useProteinStore((s) => s.proteins.find((p) => p.id === s.source?.pdbId)?.name);
+  // Structures from the molecule viewer are cited from the models that were built for them.
+  const estimated = useProteinStore((s) => s.estimated);
+  const proteins = useProteinStore((s) => s.proteins);
+  const custom = useMemo(() => customAboutSources(proteins), [proteins]);
 
   // showModal() gives what a dialog needs: focus stays inside, Escape closes,
   // and focus returns to the button afterwards.
@@ -119,7 +150,8 @@ export function AboutSimulation(): JSX.Element {
     };
   }, [open, sources]);
 
-  const shown = sources ?? (current ? [{ ...current, name: currentName }] : null);
+  const bundled = sources ?? (current && !estimated ? [{ ...current, name: currentName }] : []);
+  const shown = sources === null && bundled.length + custom.length === 0 ? null : [...bundled, ...custom];
 
   const onDialogClick = (event: MouseEvent<HTMLDialogElement>): void => {
     // A click on the dimmed area around the window (the dialog element itself) closes it.
