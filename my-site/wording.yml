@@ -9,15 +9,21 @@
 #   - Words in curly brackets, like {protein}, are filled in by the
 #     site. Keep them (brackets included) and move them where you like.
 #   - Some labels have double quotes around them. Keep those quotes.
-#     A label needs quotes when it starts with { or " or contains a
-#     colon followed by a space.
+#     A label needs quotes when it starts with { or [ or " or # or
+#     contains a colon followed by a space.
 #   - Lines that start with # are notes for you. The site ignores them.
+#     A note always gets a line of its own: written after a label on the
+#     same line, it would be shown as part of the label.
+#     A # in the middle of a label is fine: "Paper #2" stays as typed.
 #   - If a label is missing or misspelt, the site uses its built-in
 #     wording for it and the build report tells you.
 # ======================================================================
 
 
 # The row of small buttons above the menu column.
+# shortcut-mac and shortcut-other are the keys shown on the Search button:
+# the first on Apple computers, the second everywhere else.
+# "label" names the whole row for screen readers.
 toolbar:
   hide-sidebars: Hide sidebars
   show-sidebars: Show sidebars
@@ -27,18 +33,42 @@ toolbar:
   clear-filter: Clear filter
   search: Search
   search-hint: Search the site or run a command
+  shortcut-mac: ⌘K
+  shortcut-other: Ctrl K
+  label: Menu tools
 
 
 # The menu column.
 # {query} is what the visitor typed into the filter box.
+# "branch" names the [+] / [-] button of a menu section for screen
+# readers: {section} is the section's name.
+# matches-one and matches-many are read out while the filter is in use.
+# filtered-count replaces a section's number while the filter is in use:
+# {shown} of its {count} pages match.
+# headings-one and headings-many say what the number next to About counts.
+# "cv" is the link to your CV under your bio (shown once files/cv.pdf exists).
+# bio-more and bio-less are the small button under your bio: the bio shows
+# its first three lines, "More" opens the rest and "Less" closes it again.
 menu:
   label: Site menu
   nothing-found: Nothing in the menu matches "{query}".
   about-this-simulation: About this simulation
+  branch: Pages in {section}
+  matches-one: "{count} match"
+  matches-many: "{count} matches"
+  filtered-count: "{shown} of {count}"
+  headings-one: "{count} section"
+  headings-many: "{count} sections"
+  cv: CV
+  bio-more: More
+  bio-less: Less
 
 
 # The content column: the cards, and the page that opens from a card.
 # {query} is what the visitor typed. {count} is a number.
+# meta-line is the small grey line on a card: {type} is the kind of item,
+# {date} its date. browser-title is the name of the browser tab: {page} is
+# the page that is open, {name} is your name.
 content:
   label: Content
   all-categories: All
@@ -58,36 +88,47 @@ content:
   authors: Authors
   venue: Published in
   links: Links
+  # Not on the site yet: it belongs to the molecule viewer, which is still
+  # being built. Changing it has no effect for now.
   show-structure: Show structure
   download-cv: Download CV
   placeholder-image-alt: No picture yet
-  resize: Drag to change the width of this column
+  # The edge of this column can be dragged. "resize" is its short name for
+  # screen readers; "resize-hint" appears when the pointer rests on the edge.
+  resize: Width of this column
+  resize-hint: Drag to change the width of this column, or use the arrow keys. Double-click or press Enter to reset it.
+  # The name screen readers give the row with All and the sections.
+  categories: Categories
+  # Shown in place of the cards while no item is finished yet.
+  nothing-yet: Nothing to show here yet.
   page-not-found: Page not found
   page-not-found-text: There is nothing at this address. It may have been moved or renamed.
   go-home: Go to the start page
+  meta-line: "{type} · {date}"
+  browser-title: "{page} · {name}"
 
 
-# The names of the kinds of item. "-one" is used for a single item,
-# "-many" for several.
+# The names of the kinds of item, as written in the small grey line of a
+# card ("iGEM project · October 2025"). The names on the left are the
+# words you write after "type:" in a content file.
 types:
-  project-one: Project
-  project-many: Projects
-  igem-one: iGEM project
-  igem-many: iGEM projects
-  publication-one: Publication
-  publication-many: Publications
-  talk-one: Talk
-  talk-many: Talks
-  award-one: Award
-  award-many: Awards
+  project: Project
+  igem: iGEM project
+  publication: Publication
+  talk: Talk
+  award: Award
 
 
-# The light / dark switch.
+# The light / dark switch at the bottom of the menu column.
+# "system" is the choice that follows the visitor's device. Keep the three
+# words short: they sit side by side. system-hint explains "system" when
+# the pointer rests on it, and to screen readers.
 theme:
   label: Colour theme
   light: Light
   dark: Dark
-  system: Same as device
+  system: Auto
+  system-hint: Same as your device
 
 
 # The search box that opens with Ctrl+K (Cmd+K on a Mac).
@@ -100,6 +141,8 @@ palette:
   group-proteins: Proteins
   group-actions: Actions
   fold-protein: Fold {protein}
+  # Not on the site yet: it belongs to the molecule viewer, which is still
+  # being built. Changing it has no effect for now.
   view-protein: View {protein} in the molecule viewer
   open-cv: Open CV
   light-theme: Light theme
@@ -109,30 +152,200 @@ palette:
   show-sidebars: Show sidebars
   no-results: Nothing matches "{query}".
   close: Close
+  # Shown next to the theme that is switched on.
+  current: in use
+  # Commands for the protein. {challenge} becomes the name of the game
+  # (the label "start" in the challenge group further down).
+  pause: Pause the simulation
+  resume: Resume the simulation
+  unfold: Unfold the protein
+  refold: Fold the protein again
+  reset-view: Reset the view of the protein
+  stop-challenge: Stop "{challenge}"
+  # Commands for the menu and for your links. {name} becomes the name of
+  # a link from settings.yml, for example GitHub.
+  expand-menu: Expand all menu sections
+  collapse-menu: Collapse all menu sections
+  open-link: Open {name}
+  write-email: Write an email
+  # How many rows match what was typed. {count} is a number.
+  result-count-one: "{count} result"
+  result-count-many: "{count} results"
+  # The small line at the bottom of the box. Each "key-" label is a key as
+  # it should be written on screen; the "hint-" label after it says what
+  # the key does. Changing a "key-" label changes only what is shown, not
+  # which key works.
+  key-move: ↑↓
+  hint-move: to move
+  key-run: Enter
+  hint-run: to open
+  key-close: Esc
+  hint-close: to close
+  # The / key puts the cursor in the search box above the cards. Visitors
+  # can switch that off with the two commands below; {key} becomes key-search.
+  key-search: /
+  keys-off: Turn off the {key} key shortcut
+  keys-on: Turn on the {key} key shortcut
 
 
-# Phones and other narrow screens.
+# Phones and other narrow screens. The protein fills the screen there, with
+# a bar at the bottom. "get-started" is the button in that bar: it brings up
+# a sheet with the menu and the content. "close" puts the sheet away again.
+# "open-menu" is the word at the top of the sheet that shows the menu (the
+# word next to it is "label" under content, above).
+# "sheet-label" and "sheet-parts" are read out by screen readers only: the
+# name of the sheet, and the name of the pair of words at its top.
 mobile:
   get-started: Get started
   open-menu: Menu
   close: Close
   sheet-label: Menu and content
+  sheet-parts: Show the menu or the content
 
 
 # Words for visitors who use a keyboard or a screen reader. Most people
 # never see these, but they matter: keep them clear and factual.
-# {protein} becomes the name of the protein on screen.
 accessibility:
   skip-to-content: Skip to content
   protein-region: Protein
-  canvas-description: A three-dimensional model of the protein {protein}, drawn as a chain of beads, one per residue. It folds and unfolds as the simulation runs.
-  no-webgl: This browser cannot show the moving 3D model, so this is a still picture of {protein} in its folded shape.
-  loading-protein: Loading the protein
   external-link: opens in a new tab
+
+
+# The small signs the site uses in place of icons. Each is one or a few
+# characters in the site's own typeface. They are decoration: screen
+# readers skip them and read the label next to them instead.
+# Keep the double quotes around every sign.
+#   collapsed, expanded   in front of a menu section that can be opened
+#                         or closed. Give both the same number of
+#                         characters, or the menu's words stop lining up.
+#   back                  in front of "Back"
+#   external              after a link that leaves the site
+#   close                 closes a window, or empties a search field
+#   prompt                in front of the text field of the search window
+#   hide-sidebars, expand-all, collapse-all, filter
+#                         the four small buttons above the menu
+signs:
+  collapsed: "[+]"
+  expanded: "[-]"
+  back: "<-"
+  external: "↗"
+  close: "×"
+  prompt: ">"
+  hide-sidebars: "<->"
+  expand-all: "++"
+  collapse-all: "--"
+  filter: "/"
+
+
+# The protein in the middle of the page.
+# {name} becomes the protein's name and {n} its number of residues.
+# "residue" is the small label next to a residue under the pointer:
+# {name} is the residue's name and {number} its number.
+protein:
+  label: Folding simulation
+  description: "A live simulation of {name}: a chain of {n} beads, one per amino acid, folding into its known shape."
+  keyboard-help: Arrow keys turn the protein. Plus and minus zoom in and out. 0 or Home resets the view. Escape lets go of a residue.
+  loading: Loading the protein…
+  no-webgl: This browser cannot show the live 3D view.
+  failed: The 3D view could not be loaded. Check the connection and reload the page.
+  protein-failed: This protein could not be loaded. Check the connection and choose it again.
+  residue: "{name} {number}"
+  play-folding: Play folding
+  picture-label: "Drawing of {name} in its folded shape: a chain of {n} amino acids."
+
+
+# The everyday names of the four proteins that come with the site, as they
+# appear in the list of proteins and in the search box. The names on the
+# left are the ones you can write after "protein:" in settings.yml.
+proteins:
+  trp-cage: Trp-cage
+  villin: Villin headpiece
+  protein-g: Protein G B1 domain
+  ubiquitin: Ubiquitin
+
+
+# The controls of the protein: heat, unfold, pause and the list of proteins.
+# {name} is a protein's name, {id} its PDB id, {n} its number of residues.
+# {value} is the position of the heat slider, from 0 to 100.
+# protein-shown is what a screen reader says for the button that opens the
+# list of proteins. Keep {name} {id} at its start: that is what the button
+# shows.
+controls:
+  label: Folding controls
+  protein: Protein
+  protein-option: "{name} ({id}, {n} residues)"
+  protein-detail: "{id} · {n} residues"
+  protein-shown: "{name} {id}, {n} residues. Choose a protein"
+  heat: Heat
+  heat-cold: cold
+  heat-hot: hot
+  heat-value: "{value} out of 100"
+  unfold: Unfold
+  refold: Fold again
+  pause: Pause
+  resume: Resume
+  reset-view: Reset view
+  more: More
+  more-label: More controls
+
+
+# The numbers shown over the protein. {percent} is a number from 0 to 100,
+# {value} a distance. "none" is shown before the first measurement.
+# "announce" is read aloud by screen readers when the protein starts doing
+# something else; {phase} is one of the words in the next group.
+readout:
+  label: How folded the protein is
+  percent-folded: "{percent}% folded"
+  rmsd: RMSD {value} Å
+  none: "–"
+  announce: "{phase}. {percent}% folded."
+
+
+# One or two words for what the protein is doing right now.
+phase:
+  loading: Loading
+  still: Folded
+  folding: Folding
+  folded: Folded
+  unfolding: Unfolding
+  unfolded: Unfolded
+  pulling: Pulling
+  challenge: Your turn
+  won: You folded it
+  error: Not running
+
+
+# The "Fold it yourself" game. {time} is a time such as 1:07,
+# {count} a number, {percent} the share of the protein that must be folded.
+challenge:
+  start: Fold it yourself
+  stop: Stop
+  elapsed: Time {time}
+  won: Folded in {time}
+  best: Best {time}
+  instruction: "Drag the two ringed ends of a dashed line together and hold them: the pair locks. The clock starts with your first pull."
+  locked: "Pairs locked: {count}"
+  goal: Goal {percent}%
+  new-best: New best
+  again: Try again
+  done: Done
+
+
+# The "About this simulation" window. Its text is not here: it is the page
+# pages/about-this-simulation.md. The button that opens the window is
+# "about-this-simulation" in the menu group above.
+# {id} is a PDB id, {doi} the DOI of a paper.
+simulation-info:
+  close: Close
+  sources-loading: Loading the references…
+  pdb-link: PDB entry {id}
+  doi-link: DOI {doi}
 
 
 # View mode: the molecule viewer. {id} becomes the PDB id that was typed.
 # The four lines that start with "error-" are shown when loading fails.
+# NOT ON THE SITE YET: the molecule viewer is still being built, so
+# changing these labels has no effect for now.
 viewer:
   title: Molecule viewer
   pdb-id-label: PDB id

@@ -1,0 +1,94 @@
+/* LinkList: links one per line, name left, where it leads right, a thin line
+   between them.
+   Safe to change: gaps and the height of a line. */
+
+.link-list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.link-list > li {
+  border-bottom: 1px solid var(--line);
+}
+
+.link-list__link {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  padding: var(--space-1) 0;
+  color: var(--accent);
+  line-height: var(--leading, 1.6);
+  text-decoration: none;
+}
+
+.link-list__name {
+  flex: none;
+  max-width: 60%;
+  overflow-wrap: anywhere;
+}
+
+/* Where the link leads: grey, pushed to the right; cut with "…" when it is too long. */
+.link-list__detail {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-small);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The small arrow after a link that leaves the site. */
+.link-list__link .ui-glyph {
+  flex: none;
+  color: var(--muted);
+}
+
+.link-list__no-arrow {
+  flex: none;
+  width: 1ch;
+}
+
+.link-list__link:hover .link-list__name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.link-list__link:hover .ui-glyph {
+  color: var(--accent);
+}
+
+/* The Contact page in a narrow column: the address goes on its own line under
+   the name, whole, instead of being cut short. */
+@container content-column (max-width: 459px) {
+  .link-list--full .link-list__link {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .link-list--full .link-list__name {
+    flex: 1 1 0;
+    max-width: none;
+  }
+
+  .link-list--full .link-list__detail {
+    flex: 1 0 100%;
+    order: 3;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-align: left;
+    white-space: normal;
+  }
+}
+
+@media (width < 1100px) {
+  .link-list__link {
+    min-height: var(--touch-height);
+    padding: var(--space-2) 0;
+  }
+}

@@ -6,9 +6,9 @@
 
 import { appendFileSync } from 'node:fs';
 import { posix, relative, sep } from 'node:path';
-import type { SiteContent } from '../../src/content/types';
-import type { Message, MessageLevel } from './messages';
-import { plural } from './text';
+import type { SiteContent } from '../../src/content/types.ts';
+import type { Message, MessageLevel } from './messages.ts';
+import { plural } from './text.ts';
 
 const ORDER: MessageLevel[] = ['error', 'warning', 'note', 'todo'];
 const LABEL: Record<MessageLevel, string> = {

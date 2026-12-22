@@ -3,11 +3,11 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { DEFAULT_WORDING } from './defaults';
-import { loadSite } from './loadSite';
-import type { LoadResult } from './loadSite';
-import type { Message } from './messages';
-import { camelToKebab } from './text';
+import { DEFAULT_WORDING } from './defaults.ts';
+import { loadSite } from './loadSite.ts';
+import type { LoadResult } from './loadSite.ts';
+import type { Message } from './messages.ts';
+import { camelToKebab } from './text.ts';
 
 /** A correct settings.yml. Line numbers matter: tests point at them. */
 export const SETTINGS = `name: Test Person
@@ -56,7 +56,7 @@ colours-light:
   line: "#e3e5e8"
   accent: "#0b6e69"
 colours-dark:
-  background: "#101214"
+  background: "#0f1413"
   text: "#e8eaed"
   muted: "#9198a1"
   line: "#2a2e33"

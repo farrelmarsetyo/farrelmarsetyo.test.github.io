@@ -1,0 +1,331 @@
+/* CommandPalette: the search-and-commands window.
+   Safe to change: the sizes just below and the spacing. Colours, typeface and
+   text size come from my-site/settings.yml. */
+
+.command-palette {
+  /* How far from the top of the screen the window sits, and how wide and tall it may get. */
+  --palette-top: clamp(32px, 12dvh, 96px);
+  --palette-width: 560px;
+  --palette-height: 496px;
+  /* Where the text of the field and of every row starts: after the ">" in front of the field. */
+  --palette-edge: var(--space-4);
+  --palette-indent: calc(var(--palette-edge) + 2ch);
+
+  width: min(var(--palette-width), calc(100vw - 2 * var(--space-4)));
+  max-width: none;
+  max-height: min(var(--palette-height), calc(100dvh - var(--palette-top) - var(--space-6)));
+  margin: var(--palette-top) auto auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--text);
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* The page behind is washed out, not blurred: the protein stays visible and keeps moving. */
+.command-palette::backdrop {
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+}
+
+/* Appears with a very short fade, and only for visitors who have not asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .command-palette[open],
+  .command-palette[open]::backdrop {
+    opacity: 1;
+    transition: opacity 80ms linear;
+  }
+
+  @starting-style {
+    .command-palette[open],
+    .command-palette[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+
+.command-palette__window {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+/* ---- The field ---------------------------------------------------------------- */
+
+.command-palette__head {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  height: var(--bar-height);
+  border-bottom: 1px solid var(--line);
+}
+
+.command-palette__field {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 1ch;
+  min-width: 0;
+  padding-left: var(--palette-edge);
+  cursor: text;
+}
+
+.command-palette__prompt {
+  flex: none;
+  width: 1ch;
+}
+
+.command-palette__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  caret-color: var(--accent);
+}
+
+/* The hint in the empty field. It lies over the field, starts where the typed text will start,
+   lets clicks through, and ends in "…" when it does not fit. */
+.command-palette__placeholder {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: var(--palette-indent);
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* The cursor is in the field for as long as the window is open. Instead of a
+   ring around the whole field, focus shows as an accent line under it. */
+.command-palette__input:focus-visible {
+  outline: none;
+}
+
+.command-palette__field::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  border-bottom: 2px solid var(--accent);
+  content: '';
+  opacity: 0;
+}
+
+.command-palette__field:focus-within::after {
+  opacity: 1;
+}
+
+.command-palette__close {
+  flex: none;
+  align-self: center;
+  margin: 0 var(--space-2);
+  font-size: var(--text-small);
+}
+
+/* ---- The list ----------------------------------------------------------------- */
+
+.command-palette__results {
+  padding: var(--space-2) 0;
+}
+
+.command-palette__heading {
+  padding: var(--space-3) var(--palette-edge) var(--space-1);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.command-palette__group:first-child .command-palette__heading {
+  padding-top: var(--space-1);
+}
+
+.command-palette__row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  padding: 5px var(--palette-edge) 5px var(--palette-indent);
+  /* A whole number of pixels, so every row is exactly as tall as the next (32px at the usual text size). */
+  line-height: calc(var(--text-size) + 7px);
+  cursor: pointer;
+}
+
+.command-palette__title {
+  display: -webkit-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* The letters that were typed. */
+.command-palette__title mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+}
+
+/* The detail keeps its place and its whole text (a date must not be cut short); a long title wraps beside it. */
+.command-palette__detail {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  /* Smaller text on the same baseline: a shorter line, so it never makes its row taller than the others. */
+  line-height: calc(var(--text-size) + 3px);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The sign after a row that opens another website or a file. */
+.command-palette__sign {
+  flex: none;
+}
+
+.command-palette__key,
+.command-palette__hints kbd {
+  font: inherit;
+  font-size: var(--text-small);
+}
+
+/* A key that does the same as the row, as a small key-cap. */
+.command-palette__key {
+  flex: none;
+  min-width: 3ch;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  line-height: calc(var(--text-size) + 1px);
+  text-align: center;
+}
+
+/* The marked row: colours swapped, like a button that is on. */
+.command-palette__row[aria-selected='true'] {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.command-palette__row[aria-selected='true'] .command-palette__detail,
+.command-palette__row[aria-selected='true'] .ui-glyph,
+.command-palette__row[aria-selected='true'] .command-palette__key {
+  border-color: currentColor;
+  color: inherit;
+}
+
+.command-palette__empty {
+  margin: 0;
+  padding: var(--space-1) var(--palette-edge) var(--space-1) var(--palette-indent);
+  color: var(--muted);
+}
+
+/* ---- The line at the bottom ----------------------------------------------------- */
+
+.command-palette__foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: var(--control-height);
+  padding: 0 var(--palette-edge);
+  border-top: 1px solid var(--line);
+}
+
+.command-palette__hints,
+.command-palette__count {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.command-palette__hints {
+  display: flex;
+  gap: var(--space-4);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.command-palette__hints kbd {
+  color: var(--text);
+}
+
+.command-palette__count {
+  margin-left: auto;
+}
+
+/* ---- Fingers instead of a mouse: taller rows ------------------------------------------ */
+
+@media (pointer: coarse) {
+  .command-palette__row {
+    align-items: center;
+    min-height: var(--touch-height);
+  }
+
+  .command-palette__close {
+    min-height: var(--touch-height);
+  }
+}
+
+/* ---- Fingers, or a narrow screen: no talk of keys ------------------------------------- */
+
+@media (pointer: coarse), (width < 640px) {
+  .command-palette__hints {
+    display: none;
+  }
+
+  /* Without the key hints the bottom line is only needed while it shows a count. (Kept on the page, at no height, so screen readers still hear it change.) */
+  .command-palette__foot:has(.command-palette__count:empty) {
+    min-height: 0;
+    height: 0;
+    overflow: hidden;
+    border-top: 0;
+  }
+}
+
+/* ---- Phones: the whole width, from the top edge ------------------------------------ */
+
+@media (width < 640px) {
+  .command-palette {
+    width: 100vw;
+    /* --palette-visible: the part of the screen the on-screen keyboard leaves free (set while the window is open). */
+    max-height: min(100dvh, var(--palette-visible, 100dvh));
+    margin: 0;
+    padding-top: env(safe-area-inset-top);
+    border-width: 0 0 1px;
+    /* 16px or more: a field with smaller text makes iPhones zoom the page when it is tapped.
+       The rows get the same size, so their text still starts exactly under the typed text. */
+    font-size: max(16px, var(--text-size));
+  }
+
+  /* The detail moves under the title: there is no room beside it. A sign or a key stays at the right. */
+  .command-palette__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    align-items: baseline;
+    gap: 0 var(--space-3);
+  }
+
+  .command-palette__detail {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    max-width: 100%;
+    text-align: left;
+  }
+}
+
+/* Windows high-contrast mode: the system's own colours for the marked row. */
+@media (forced-colors: active) {
+  .command-palette__row[aria-selected='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

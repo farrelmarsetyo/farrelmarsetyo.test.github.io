@@ -58,7 +58,7 @@ describe('FoldControls in each state', () => {
     proteinStore.setState({ proteinId: '1UBQ' });
     const html = panel();
     expect(html).toContain('Ubiquitin');
-    expect(html).toContain('aria-label="Protein: Ubiquitin (1UBQ, 76 residues)"');
+    expect(html).toContain('aria-label="Ubiquitin 1UBQ, 76 residues. Choose a protein"');
   });
 
   it('switches off Unfold and the heat slider while "Fold it yourself" runs (the game has its own temperature)', () => {
@@ -81,6 +81,18 @@ describe('FoldControls in each state', () => {
       expect(button(html, 'About this simulation')).not.toContain('disabled');
       expect(html).not.toMatch(/<button[^>]*aria-haspopup="listbox"[^>]*disabled/);
     }
+  });
+
+  it('holds back what would be lost while the protein is still loading', () => {
+    proteinStore.setState({ capability: 'pending', phase: 'loading' });
+    const html = panel();
+    for (const label of ['Unfold', 'Pause', 'Reset view', 'Fold it yourself']) expect(button(html, label)).toContain('disabled');
+    // The heat is remembered and the protein starts from it; choosing a protein works too.
+    expect(html).not.toMatch(/<input[^>]*disabled/);
+    expect(html).not.toMatch(/<button[^>]*aria-haspopup="listbox"[^>]*disabled/);
+    const bar = renderToString(createElement(FoldControls, { variant: 'bar' }));
+    expect(button(bar, 'Unfold')).toContain('disabled');
+    expect(button(bar, 'More')).not.toContain('disabled');
   });
 
   it('cannot pause a protein that is held still (reduced motion)', () => {

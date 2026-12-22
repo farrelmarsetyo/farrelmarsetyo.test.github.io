@@ -4,8 +4,8 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Message } from './messages';
-import { formatMarkdownReport, formatReport, githubAnnotations, printReport } from './report';
+import type { Message } from './messages.ts';
+import { formatMarkdownReport, formatReport, githubAnnotations, printReport } from './report.ts';
 
 const MESSAGES: Message[] = [
   { level: 'todo', file: 'settings.yml', line: 40, field: 'photo', text: '"photo" still says TODO, so no photo is shown.' },

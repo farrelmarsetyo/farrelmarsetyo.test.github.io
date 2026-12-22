@@ -1,0 +1,297 @@
+/* ContentBrowser: the search field (stays at the top), the categories, the
+   line with the number of items and their order, the featured cards and the
+   list of compact cards.
+   Safe to change: gaps and sizes. Colours and typeface come from
+   my-site/settings.yml; the words from my-site/wording.yml (content). */
+
+/* ---- the search field ---- */
+
+.content-browser__field {
+  flex: 1 1 auto;
+  appearance: none;
+  text-overflow: ellipsis;
+}
+
+/* In a narrow column the hint ends in "…" instead of being cut in half. */
+.content-browser__field::placeholder {
+  text-overflow: ellipsis;
+}
+
+.content-browser__field:hover,
+.content-browser__field:focus {
+  border-color: var(--text);
+}
+
+/* The focus ring lies on the field's own frame: one line, not two. */
+.content-browser__field:focus-visible {
+  outline-offset: -1px;
+}
+
+/* The browser's own "x" is replaced by ours, so it looks the same everywhere. */
+.content-browser__field::-webkit-search-cancel-button,
+.content-browser__field::-webkit-search-decoration {
+  display: none;
+  -webkit-appearance: none;
+}
+
+/* Room for the clear button once something is typed. */
+.content-browser__field:not(:placeholder-shown) {
+  padding-right: var(--control-height);
+}
+
+/* "x": empties the field. It sits inside the field's right end. */
+.content-browser__clear {
+  position: absolute;
+  top: 50%;
+  right: var(--gutter-end);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.content-browser__clear .ui-glyph {
+  color: var(--muted);
+}
+
+.content-browser__clear:hover .ui-glyph {
+  color: var(--accent);
+}
+
+.content-browser__clear:focus-visible {
+  outline-offset: -4px;
+}
+
+/* ---- under the bar ---- */
+
+.content-browser__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--gutter-end) var(--space-6) var(--gutter);
+}
+
+/* A little more air between the featured cards and the list under them. */
+.content-browser__group + .content-browser__group {
+  margin-top: var(--space-2);
+}
+
+/* The categories: a row of words with their numbers; it wraps when it has to. */
+.content-browser__categories ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.content-browser__category {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.75ch;
+  padding: var(--space-1) 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: var(--leading);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.content-browser__category:hover {
+  color: var(--text);
+}
+
+/* The category that is open: accent colour and a line under its name, so that
+   it does not depend on colour alone. */
+.content-browser__category[aria-current='page'] {
+  color: var(--accent);
+}
+
+.content-browser__category[aria-current='page'] .content-browser__category-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.content-browser__count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* "Featured" with its cards, or the list with its heading. */
+.content-browser__group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* "Featured", "Recent", "12 items": small and grey, like the labels of the protein's controls. */
+.content-browser__label {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  line-height: var(--leading);
+}
+
+.content-browser__featured {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A wide column: featured cards two by two. */
+@container content-column (min-width: 520px) {
+  .content-browser__featured {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* One left over: it takes the whole row (and lies on its side, see FeaturedCard.css). */
+  .content-browser__featured > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The line under the categories: how many items on the left, their order on
+   the right. It is above the cards so the order is always in sight. */
+.content-browser__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--control-height);
+  border-bottom: 1px solid var(--line);
+}
+
+/* The order: a quiet drop-down without a frame, with a small arrow of our own. */
+.content-browser__order {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.content-browser__order:hover {
+  color: var(--text);
+}
+
+.content-browser__order select {
+  height: var(--control-height);
+  margin: 0;
+  padding: 0 var(--space-4) 0 var(--space-2);
+  appearance: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+  text-align-last: right;
+}
+
+.content-browser__order option {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.content-browser__order::after {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  width: 5px;
+  height: 5px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  content: '';
+  pointer-events: none;
+  transform: translateY(-75%) rotate(45deg);
+}
+
+/* A list straight under that line (no big cards in between) starts at the line. */
+.content-browser__group--under-head {
+  margin-top: calc(var(--space-4) * -1);
+}
+
+/* The compact cards, one under the other, a thin line between them. */
+.content-browser__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.content-browser__list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+/* Nothing to list. */
+.content-browser__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4) 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.content-browser__empty p {
+  margin: 0;
+}
+
+.content-browser > .content-browser__empty {
+  padding: var(--space-4) var(--gutter-end) var(--space-4) var(--gutter);
+}
+
+/* ---- phones: bigger targets; 16px text in fields, or iPhones zoom the page ---- */
+
+@media (width < 1100px) {
+  .content-browser__bar {
+    height: calc(var(--touch-height) + var(--space-3));
+  }
+
+  .content-browser__field {
+    height: var(--touch-height);
+    font-size: max(16px, var(--text-size));
+  }
+
+  .content-browser__field:not(:placeholder-shown) {
+    padding-right: var(--touch-height);
+  }
+
+  .content-browser__clear {
+    width: var(--touch-height);
+    height: var(--touch-height);
+  }
+
+  .content-browser__category {
+    min-width: var(--touch-height);
+    padding: 10px 0;
+  }
+
+  .content-browser__head {
+    min-height: var(--touch-height);
+  }
+
+  /* The drop-down has to be 16px (see above); the heading next to it is set in
+     normal text here instead of small, so the two read as one line. */
+  .content-browser__head .content-browser__label {
+    font-size: var(--text-size);
+  }
+
+  .content-browser__order select {
+    height: var(--touch-height);
+    font-size: max(16px, var(--text-size));
+  }
+}

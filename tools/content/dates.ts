@@ -1,8 +1,8 @@
 // Reads the dates Farrel writes: 2025-10-25, 2025-10 or 2025.
 
-import type { ItemDate } from '../../src/content/types';
-import { MONTH_KEYS } from './defaults';
-import type { Wording } from './defaults';
+import type { ItemDate } from '../../src/content/types.ts';
+import { MONTH_KEYS } from './defaults.ts';
+import type { Wording } from './defaults.ts';
 
 const ENGLISH_MONTHS = [
   'January',

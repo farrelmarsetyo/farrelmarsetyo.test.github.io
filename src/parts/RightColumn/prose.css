@@ -1,0 +1,175 @@
+/* prose.css: how text written in the Markdown files of my-site/ looks inside
+   the content column (the body of an item, the About and Contact pages):
+   headings, paragraphs, lists, links, code, quotations, pictures, tables.
+   Safe to change: gaps and sizes. Colours and typeface come from
+   my-site/settings.yml. */
+
+.right-column .rich-text {
+  /* Long words and web addresses break rather than push the column wider. */
+  overflow-wrap: anywhere;
+}
+
+.right-column .rich-text p,
+.right-column .rich-text ul,
+.right-column .rich-text ol,
+.right-column .rich-text pre,
+.right-column .rich-text blockquote,
+.right-column .rich-text table {
+  margin: 0 0 var(--space-3);
+}
+
+/* "## Heading": a thin line above it marks a new part of the page. */
+.right-column .rich-text h2 {
+  margin: var(--space-5) 0 var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  font-size: 1em;
+  font-weight: 700;
+  line-height: var(--leading);
+  /* When a link jumps here, the heading stops a little below the top edge. */
+  scroll-margin-top: var(--space-2);
+}
+
+/* "### Heading": smaller, no line. */
+.right-column .rich-text h3,
+.right-column .rich-text h4 {
+  margin: var(--space-4) 0 var(--space-1);
+  font-size: var(--text-small);
+  font-weight: 700;
+  line-height: var(--leading-small);
+  scroll-margin-top: var(--space-2);
+}
+
+.right-column .rich-text > :first-child {
+  margin-top: 0;
+}
+
+/* A heading that opens the text has the bar's line right above it already: no second line. */
+.right-column .rich-text > h2:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.right-column .rich-text > :last-child {
+  margin-bottom: 0;
+}
+
+.right-column .rich-text a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.right-column .rich-text a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.right-column .rich-text strong {
+  font-weight: 700;
+}
+
+/* Lists: a dash or a number in grey, hanging in the margin of the text. */
+.right-column .rich-text ul,
+.right-column .rich-text ol {
+  padding-left: 3ch;
+}
+
+.right-column .rich-text ul {
+  list-style-type: '–  ';
+}
+
+.right-column .rich-text li::marker {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.right-column .rich-text li + li {
+  margin-top: var(--space-1);
+}
+
+.right-column .rich-text li > ul,
+.right-column .rich-text li > ol {
+  margin: var(--space-1) 0 0;
+}
+
+/* `code` inside a line: a faint plate behind it (the typeface is already monospace). */
+.right-column .rich-text code {
+  padding: 0 var(--space-1);
+  background: color-mix(in srgb, var(--line) 55%, transparent);
+  font-size: var(--text-small);
+  /* When it wraps, each piece keeps its own plate and padding. */
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* A block of code: framed, scrolls sideways instead of wrapping. */
+.right-column .rich-text pre {
+  padding: var(--space-2) var(--space-3);
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  font-size: var(--text-small);
+  line-height: var(--leading-small);
+  overflow-wrap: normal;
+  tab-size: 2;
+  white-space: pre;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.right-column .rich-text pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+/* A quotation: set in from a thin line, in grey. */
+.right-column .rich-text blockquote {
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--muted);
+  color: var(--muted);
+}
+
+.right-column .rich-text blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.right-column .rich-text img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: var(--space-4) 0;
+  border: 1px solid var(--line);
+}
+
+.right-column .rich-text hr {
+  height: 0;
+  margin: var(--space-5) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+/* Tables: thin lines under the rows, numbers in columns. */
+.right-column .rich-text table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.right-column .rich-text th,
+.right-column .rich-text td {
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.right-column .rich-text th:last-child,
+.right-column .rich-text td:last-child {
+  padding-right: 0;
+}
+
+.right-column .rich-text th {
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 400;
+}

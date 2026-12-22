@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { foldWording } from '../../protein/foldWording';
+import { pages } from '../../content';
+import { foldWording } from '../../content/foldWording';
 import { BUNDLED_MODELS, loadBundledModel } from '../../simulation/data';
 import { AboutSimulation, AboutSimulationText, loadAboutSources } from './AboutSimulation';
 
@@ -19,22 +20,27 @@ describe('AboutSimulation', () => {
     expect(html).toContain('<dialog');
     expect(html).not.toMatch(/<dialog[^>]* open/);
     // The text is not in the page until the window is opened.
-    expect(html).not.toContain(escaped(foldWording.about.body[0]));
+    expect(html).not.toContain('one bead per residue');
   });
 });
 
 describe('AboutSimulationText', () => {
-  it('says what the model is and is not', () => {
-    const text = [...foldWording.about.body, ...foldWording.about.measures].join(' ');
+  it('says what the model is and is not, in the words of my-site/pages/about-this-simulation.md', () => {
+    const html = renderToString(createElement(AboutSimulationText, { sources: [] }));
+    // The whole page is there, as the content loader made it.
+    expect(pages.aboutThisSimulation.html.length).toBeGreaterThan(500);
+    expect(html).toContain(pages.aboutThisSimulation.html);
+    const text = html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ');
     expect(text).toMatch(/simplified/);
     expect(text).toMatch(/one bead per residue/);
     expect(text).toMatch(/built from the known final structure/);
-    expect(text).toMatch(/does not predict folding from the sequence/);
+    expect(text).toMatch(/does not predict how a protein folds from its sequence/);
     expect(text).toMatch(/not real time/);
     expect(text).toMatch(/% folded/);
     expect(text).toMatch(/RMSD/);
-    const html = renderToString(createElement(AboutSimulationText, { sources: [] }));
-    for (const paragraph of [...foldWording.about.body, ...foldWording.about.measures]) expect(html).toContain(escaped(paragraph));
+    // What pulling and the game change in the model is said too.
+    expect(text).toMatch(/pulls on that one bead with a spring/);
+    expect(text).toMatch(/attractions are turned down to a tenth/);
   });
 
   it('cites every bundled structure with the words of its own PDB entry', async () => {

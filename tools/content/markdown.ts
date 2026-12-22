@@ -1,14 +1,20 @@
 // Turns the Markdown text of a content file or page into HTML at build time.
 //
 //  - Raw HTML typed into a file is shown as text, never run.
-//  - Links to other websites open in a new tab.
+//  - Links to other websites open in a new tab, carry the same small arrow as
+//    the site's other outside links and say so to screen readers. An address
+//    typed without https:// ("www.example.org") gets it.
+//  - Links to other pages of this site ("/about/") get the site's base path in front.
+//  - A link that is none of these ("igem-2025", "../about", "#no-such-heading")
+//    would lead nowhere: it is handed back so the loader can say so.
 //  - A paragraph, list item, heading or table row that contains the word TODO
 //    is left out, and reported so it can be listed under "Still to do".
-//  - In pages, headings get an id so the menu can link to them.
+//  - Headings get an id so they can be linked to (/about/#education). An id
+//    never repeats one the page itself uses (see RESERVED_IDS).
 
 import MarkdownIt from 'markdown-it';
-import type { PageHeading, SiteImage } from '../../src/content/types';
-import { hasTodo, preview } from './text';
+import type { PageHeading, SiteImage } from '../../src/content/types.ts';
+import { hasTodo, preview } from './text.ts';
 
 export interface DroppedText {
   /** Line in the file, counting from 1. */
@@ -19,11 +25,31 @@ export interface DroppedText {
   start: string;
 }
 
+/**
+ * Ids the page around the text already uses (the reading area, the menu, the
+ * phone sheet, the app's root). A heading called "Content" becomes "content-2"
+ * so that the "Skip to content" link and the menu keep pointing at the right
+ * thing. A heading's id is plain words joined by single hyphens. Ids the app
+ * makes up while running never look like that, and the menu's own rows have
+ * two hyphens in a row ("menu--about", see src/parts/NavTree/treeModel.ts).
+ */
+export const RESERVED_IDS: readonly string[] = ['content', 'root', 'site-menu', 'site-sheet'];
+
+/** How a link to another website is marked: the words come from wording.yml. */
+export interface ExternalLinkMark {
+  /** The small sign after the link's words (wording.yml, signs: external). */
+  sign: string;
+  /** Read aloud after the link's own words, e.g. "opens in a new tab". */
+  spoken: string;
+}
+
 export interface RenderOptions {
   /** Line number, in the real file, of the first line of this text. */
   firstLine: number;
   /** Give headings an id and collect the "##" ones. */
   headingIds: boolean;
+  /** How links to other websites are marked. Left out: no mark, only the new tab. */
+  external?: ExternalLinkMark;
   /** The site's base path, e.g. "/". */
   base: string;
   /** Pictures used in the text that were found and resized, by the name typed. */
@@ -39,6 +65,12 @@ export interface RenderResult {
   dropped: DroppedText[];
   /** Links to files/… that do not exist. */
   missingFiles: { name: string; line?: number }[];
+  /** Links to other pages of this site, as typed ("/about/#education"). */
+  siteLinks: { href: string; line?: number }[];
+  /** Links that are neither a full address nor start with / ("igem-2025", "../about/"): they lead nowhere. */
+  relativeLinks: { href: string; line?: number }[];
+  /** Links to a heading of the same text ("#results") that the text does not have. */
+  missingAnchors: { hash: string; line?: number; known: string[] }[];
 }
 
 const md = new MarkdownIt({ html: false, linkify: true, typographer: false });
@@ -52,6 +84,54 @@ function attr(token: Token, name: string): string {
 
 function isExternal(href: string): boolean {
   return /^https?:\/\//i.test(href);
+}
+
+/** "/about/" or "/igem/igem-2025": another page of this site, written from the top. */
+function isSitePage(href: string): boolean {
+  return href.startsWith('/') && !href.startsWith('//');
+}
+
+/** Puts the site's base path in front: "/about/" -> "/repository-name/about/". */
+function withBase(href: string, base: string): string {
+  return `${base.replace(/\/+$/, '')}${href}`;
+}
+
+/** Endings of file names: "cv.pdf" and "igem-2025.md" are files, not websites. */
+const FILE_ENDING = /\.(md|markdown|pdf|html?|jpe?g|png|webp|gif|svg|txt|docx?|pptx?|xlsx?|csv|zip|ya?ml)$/i;
+
+/**
+ * "www.example.org" or "example.org/page": the address of another website
+ * typed without https:// in front. (The links of settings.yml accept the same.)
+ */
+function isBareWebAddress(href: string): boolean {
+  const host = href.split(/[/?#]/)[0];
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(host)) return false;
+  if (/^www\./i.test(host)) return true;
+  return /\.[a-z]{2,}$/i.test(host) && !FILE_ENDING.test(host);
+}
+
+/** mailto:, tel: and the like: left to the browser as typed. */
+function hasScheme(href: string): boolean {
+  return /^[a-z][a-z0-9+.-]*:/i.test(href);
+}
+
+/**
+ * Sorts out the address of one link. Returns where the link leads nowhere:
+ * 'relative' ("igem-2025", "../about/") or 'anchor' ("#results").
+ * An address without https:// is completed here.
+ */
+function tidyLink(token: Token): 'ok' | 'relative' | 'anchor' {
+  const href = attr(token, 'href');
+  if (isExternal(href) || isSitePage(href) || localFile(href) !== null) return 'ok';
+  // "//example.org/x": another website, in a form browsers understand. Left as typed.
+  if (href.startsWith('//')) return 'ok';
+  if (href.startsWith('#')) return 'anchor';
+  if (hasScheme(href)) return 'ok';
+  if (isBareWebAddress(href)) {
+    token.attrSet('href', `https://${href}`);
+    return 'ok';
+  }
+  return 'relative';
 }
 
 function localFile(href: string): string | null {
@@ -98,6 +178,37 @@ function slugify(text: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
   return slug === '' ? 'section' : slug;
+}
+
+/**
+ * Marks the links to other websites in one run of inline tokens: new tab, no
+ * referrer, and (when `mark` is given) the sign and the spoken words before
+ * the closing tag. The sign looks the same as on every other outside link of
+ * the site (classes ui-glyph and text-link-sign in shared.css).
+ */
+function markExternalLinks(children: Token[], mark: ExternalLinkMark | undefined): void {
+  const open: boolean[] = [];
+  for (let i = 0; i < children.length; i++) {
+    const token = children[i];
+    if (token.type === 'link_open') {
+      const external = isExternal(attr(token, 'href'));
+      open.push(external);
+      if (external) {
+        token.attrSet('target', '_blank');
+        token.attrSet('rel', 'noopener noreferrer');
+      }
+    } else if (token.type === 'link_close') {
+      const external = open.pop() ?? false;
+      if (!external || !mark) continue;
+      const NewToken = token.constructor as new (type: string, tag: string, nesting: number) => Token;
+      const sign = new NewToken('html_inline', '', 0);
+      sign.content =
+        `<span class="ui-glyph text-link-sign" aria-hidden="true">${md.utils.escapeHtml(mark.sign)}</span>` +
+        `<span class="visually-hidden"> (${md.utils.escapeHtml(mark.spoken)})</span>`;
+      children.splice(i, 0, sign);
+      i++;
+    }
+  }
 }
 
 const KINDS: Record<string, string> = {
@@ -217,14 +328,21 @@ export function renderMarkdown(body: string, options: RenderOptions): RenderResu
   const headings: PageHeading[] = [];
   const missingFiles: RenderResult['missingFiles'] = [];
 
+  const siteLinks: RenderResult['siteLinks'] = [];
+  const relativeLinks: RenderResult['relativeLinks'] = [];
+  const missingAnchors: RenderResult['missingAnchors'] = [];
+  /** The ids of this text's own headings. */
+  const ownIds: string[] = [];
+
   if (options.headingIds) {
-    const used = new Set<string>();
+    const used = new Set<string>(RESERVED_IDS);
     tokens.forEach((token, i) => {
       if (token.type !== 'heading_open') return;
       const text = plainText(tokens[i + 1]);
       let id = slugify(text);
       for (let n = 2; used.has(id); n++) id = `${slugify(text)}-${n}`;
       used.add(id);
+      ownIds.push(id);
       token.attrSet('id', id);
       if (token.tag === 'h2' && token.level === 0) headings.push({ id, text });
     });
@@ -236,14 +354,27 @@ export function renderMarkdown(body: string, options: RenderOptions): RenderResu
       const token = list[i];
       if (token.map) line = token.map[0] + options.firstLine;
       if (token.type === 'link_open') {
+        const kind = tidyLink(token);
         const href = attr(token, 'href');
         const file = localFile(href);
-        if (isExternal(href)) {
-          token.attrSet('target', '_blank');
-          token.attrSet('rel', 'noopener');
+        if (kind === 'relative') {
+          relativeLinks.push({ href, line });
+        } else if (kind === 'anchor') {
+          let hash = href.slice(1);
+          try {
+            hash = decodeURIComponent(hash);
+          } catch {
+            // Left as typed.
+          }
+          if (hash !== '' && !ownIds.includes(hash)) missingAnchors.push({ hash, line, known: ownIds });
+        } else if (isExternal(href)) {
+          // Marked below, together with the other links of the same line.
         } else if (file !== null) {
           if (options.fileExists(file)) token.attrSet('href', `${options.base}files/${encodeURI(file)}`);
           else missingFiles.push({ name: file, line });
+        } else if (isSitePage(href)) {
+          siteLinks.push({ href, line });
+          token.attrSet('href', withBase(href, options.base));
         }
       }
       if (token.type === 'image') {
@@ -269,25 +400,49 @@ export function renderMarkdown(body: string, options: RenderOptions): RenderResu
           }
         }
       }
-      if (token.children) walk(token.children);
+      if (token.children) {
+        walk(token.children);
+        markExternalLinks(token.children, options.external);
+      }
     }
   };
   walk(tokens);
 
   const html = md.renderer.render(tokens, md.options, env).trim();
-  return { html, headings, dropped, missingFiles };
+  return { html, headings, dropped, missingFiles, siteLinks, relativeLinks, missingAnchors };
+}
+
+export interface InlineResult {
+  html: string;
+  /** Links to other pages of this site, as typed. */
+  siteLinks: string[];
+  /** Links that lead nowhere: not a full address, not starting with / ("igem-2025", "#heading"). */
+  relativeLinks: string[];
 }
 
 /** One line of text with *emphasis* and [links](…), without a surrounding paragraph. */
-export function renderInline(text: string): string {
+export function renderInlineText(text: string, base = '/', external?: ExternalLinkMark): InlineResult {
   const tokens = md.parseInline(text, {});
+  const siteLinks: string[] = [];
+  const relativeLinks: string[] = [];
   for (const token of tokens) {
-    for (const child of token.children ?? []) {
-      if (child.type === 'link_open' && isExternal(attr(child, 'href'))) {
-        child.attrSet('target', '_blank');
-        child.attrSet('rel', 'noopener');
+    if (!token.children) continue;
+    for (const child of token.children) {
+      if (child.type !== 'link_open') continue;
+      // One line of text has no headings: "#name" leads nowhere either.
+      if (tidyLink(child) !== 'ok') relativeLinks.push(attr(child, 'href'));
+      const href = attr(child, 'href');
+      if (!isExternal(href) && isSitePage(href)) {
+        siteLinks.push(href);
+        child.attrSet('href', withBase(href, base));
       }
     }
+    markExternalLinks(token.children, external);
   }
-  return md.renderer.render(tokens, md.options, {}).trim();
+  return { html: md.renderer.render(tokens, md.options, {}).trim(), siteLinks, relativeLinks };
+}
+
+/** The same, only the HTML. */
+export function renderInline(text: string, base = '/', external?: ExternalLinkMark): string {
+  return renderInlineText(text, base, external).html;
 }

@@ -1,15 +1,18 @@
 // What the loader does with correct content: TODO hiding, menu sections,
 // featured cards, pictures, the CV and the text itself.
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import sharp from 'sharp';
-import { BUNDLED_MODELS } from '../../src/simulation/data';
-import { SECTION_IDS } from '../../src/content/types';
-import { DEFAULT_SETTINGS, PROTEIN_NAMES } from './defaults';
-import { PROJECT, SETTINGS, loadTestSite, settingsLine, settingsWith } from './testSite';
-import { contrast } from './values';
-import { readYaml } from './yamlRead';
+import { BUNDLED_MODELS } from '../../src/simulation/data/index.ts';
+import { SECTION_IDS } from '../../src/content/types.ts';
+import { DEFAULT_SETTINGS, DEFAULT_WORDING, PROTEIN_NAMES } from './defaults.ts';
+import { leafRowId, sectionRowId } from '../../src/parts/NavTree/treeModel.ts';
+import { RESERVED_IDS } from './markdown.ts';
+import { PROJECT, SETTINGS, loadTestSite, settingsLine, settingsWith } from './testSite.ts';
+import { contrast } from './values.ts';
+import { readYaml } from './yamlRead.ts';
 
 const item = (details: string, text = 'Some text.') => `---\n${details}\n---\n\n${text}\n`;
 
@@ -96,6 +99,47 @@ describe('a correct site', () => {
     });
   });
 
+  // The real files of my-site/_templates, as Farrel will copy them.
+  const TEMPLATE_FOLDER = resolve(import.meta.dirname, '../../my-site/_templates');
+  const TEMPLATES = [
+    { file: 'project.md', folder: 'projects', section: 'research' },
+    { file: 'igem.md', folder: 'projects', section: 'igem' },
+    { file: 'publication.md', folder: 'publications', section: 'publications' },
+    { file: 'talk.md', folder: 'talks-and-awards', section: 'talks-and-awards' },
+    { file: 'award.md', folder: 'talks-and-awards', section: 'talks-and-awards' },
+  ] as const;
+
+  it('has a template for every type, and no other files in _templates', () => {
+    expect(readdirSync(TEMPLATE_FOLDER).sort()).toEqual(TEMPLATES.map((t) => t.file).sort());
+  });
+
+  it('a template copied and left exactly as it is publishes nothing: no made-up role, links or protein', async () => {
+    for (const template of TEMPLATES) {
+      const source = readFileSync(join(TEMPLATE_FOLDER, template.file), 'utf8');
+      const site = await loadTestSite({ [`${template.folder}/copy.md`]: source });
+      expect(site.site.items.map((i) => i.slug), template.file).toEqual(['a-project']);
+      const mine = site.messages.filter((m) => m.file === `${template.folder}/copy.md`);
+      expect(mine.filter((m) => m.level === 'error' || m.level === 'warning'), template.file).toEqual([]);
+      expect(mine.some((m) => m.level === 'todo'), template.file).toBe(true);
+    }
+  });
+
+  it('a template with only title and date filled in is a published item of the right section, with nothing invented', async () => {
+    for (const template of TEMPLATES) {
+      const source = readFileSync(join(TEMPLATE_FOLDER, template.file), 'utf8')
+        .replace('title: TODO', 'title: My real title')
+        .replace('date: TODO', 'date: 2026-03');
+      const site = await loadTestSite({ [`${template.folder}/copy.md`]: source });
+      const mine = site.messages.filter((m) => m.file === `${template.folder}/copy.md`);
+      expect(mine.filter((m) => m.level === 'error' || m.level === 'warning'), template.file).toEqual([]);
+      const copy = site.site.items.find((i) => i.slug === 'copy');
+      expect(copy, template.file).toMatchObject({ title: 'My real title', section: template.section, links: [], pdbId: null, featured: false });
+      expect(copy?.role ?? '', template.file).toBe('');
+      expect(copy?.summary ?? '', template.file).toBe('');
+      expect(copy?.html, template.file).not.toContain('TODO');
+    }
+  });
+
   it('ignores _templates and START-HERE.md', async () => {
     const site = await loadTestSite({
       '_templates/project.md': item('title: Name of the project\ntype: project\ndate: 2025-10-25'),
@@ -108,7 +152,7 @@ describe('a correct site', () => {
 
 describe('a missing content folder', () => {
   it('is reported as one plain mistake', async () => {
-    const { loadSite } = await import('./loadSite');
+    const { loadSite } = await import('./loadSite.ts');
     const result = await loadSite('/no/such/folder/my-site');
     expect(result.messages).toHaveLength(1);
     expect(result.messages[0].level).toBe('error');
@@ -316,7 +360,54 @@ describe('featured cards', () => {
     expect(warnings[0].text).toContain('"featured" lists "projects/nwe.md", but there is no such file');
     expect(warnings[0].text).toContain('Did you mean "projects/new.md"?');
     expect(warnings[1].text).toContain('projects/draft.md, but that item is still hidden');
-    expect(site.site.featured).toEqual(['new']);
+    // The one listed item that exists comes first; the place left over goes to the newest "featured: yes" item.
+    expect(site.site.featured).toEqual(['new', 'middle']);
+  });
+
+  it('adds the items that say "featured: yes" after the ones listed in settings.yml', async () => {
+    const site = await loadTestSite({
+      ...three,
+      'settings.yml': settingsWith('featured: []', 'featured:\n  - projects/plain.md').replace('featured-count: 2', 'featured-count: 4'),
+    });
+    expect(site.of('warning')).toEqual([]);
+    // Nothing to say about the cards (the only notes are about the menu sections that are still empty).
+    expect(site.of('note').filter((n) => n.text.includes('featured'))).toEqual([]);
+    expect(site.site.featured).toEqual(['plain', 'new', 'middle', 'old']);
+  });
+
+  it('says so in the item\'s own file when "featured: yes" finds no place', async () => {
+    const site = await loadTestSite({
+      ...three,
+      'settings.yml': settingsWith('featured: []', 'featured:\n  - projects/plain.md'),
+    });
+    expect(site.site.featured).toEqual(['plain', 'new']);
+    const [note] = site.of('note', 'projects/middle.md');
+    expect(note.line).toBe(5);
+    expect(note.text).toContain('this item says "featured: yes", but the 2 places for big cards are already taken');
+    expect(note.text).toContain('raise "featured-count" in settings.yml or put it in that list');
+    expect(site.of('note', 'projects/old.md')).toHaveLength(1);
+    expect(site.of('note', 'projects/new.md')).toEqual([]);
+  });
+
+  it('does not give a place to an item whose menu section is hidden', async () => {
+    const site = await loadTestSite({
+      ...three,
+      'publications/paper.md': item('title: Paper\ntype: publication\ndate: 2025\nfeatured: yes'),
+      'publications/second.md': item('title: Second\ntype: publication\ndate: 2023\nfeatured: yes'),
+      'settings.yml': settingsWith('featured: []', 'featured:\n  - publications/paper.md\n  - projects/old.md').replace(
+        'name: Publications\n    show: yes',
+        'name: Publications\n    show: no',
+      ),
+    });
+    const [warning] = site.of('warning', 'settings.yml');
+    expect(warning.line).toBe(settingsLine('featured: []') + 1);
+    expect(warning.text).toContain('"featured" lists publications/paper.md, but its menu section "Publications" is not shown');
+    expect(warning.text).toContain('show: yes');
+    // Both places are filled by items that have a page.
+    expect(site.site.featured).toEqual(['old', 'new']);
+    const [note] = site.of('note', 'publications/second.md');
+    expect(note.line).toBe(5);
+    expect(note.text).toContain('its menu section "Publications" is not shown');
   });
 });
 
@@ -379,10 +470,28 @@ describe('pictures and files', () => {
   });
 
   it('uses the base path of the site in addresses', async () => {
-    const { loadSite } = await import('./loadSite');
+    const { loadSite } = await import('./loadSite.ts');
     const first = await loadTestSite();
     const again = await loadSite(first.dir, { base: '/portfolio/', cacheDir: `${first.dir}/.image-cache` });
     expect(again.site.cv?.url).toBe('/portfolio/files/cv.pdf');
+  });
+
+  it('puts the base path in front of links to other pages of the site', async () => {
+    const { loadSite } = await import('./loadSite.ts');
+    const first = await loadTestSite({
+      'settings.yml': settingsWith('bio:', 'bio: Read [about me](/about/) or [my code](https://github.com/example).'),
+      'projects/a-project.md': item('title: A project\ntype: project\ndate: 2025', 'See [the about page](/about/#bio), [a paper](https://doi.org/10.1/x) and [another](//example.org/x).'),
+    });
+    // Served from the top of a domain, the links stay as typed.
+    expect(first.site.items[0].html).toContain('<a href="/about/#bio">the about page</a>');
+    expect(first.site.settings.bioHtml).toContain('<a href="/about/">about me</a>');
+    const again = await loadSite(first.dir, { base: '/portfolio/', cacheDir: `${first.dir}/.image-cache` });
+    expect(again.site.items[0].html).toContain('<a href="/portfolio/about/#bio">the about page</a>');
+    expect(again.site.settings.bioHtml).toContain('<a href="/portfolio/about/">about me</a>');
+    // Other websites are left alone.
+    expect(again.site.items[0].html).toContain('href="https://doi.org/10.1/x"');
+    expect(again.site.items[0].html).toContain('href="//example.org/x"');
+    expect(again.site.settings.bioHtml).toContain('href="https://github.com/example"');
   });
 });
 
@@ -395,7 +504,10 @@ describe('the text of an item', () => {
       ),
     });
     const html = site.site.items[0].html;
-    expect(html).toContain('<a href="https://doi.org/10.1/x" target="_blank" rel="noopener">the paper</a>');
+    // A new tab, nothing told to the other site, the same small sign as the site's other outside links, and the words for screen readers.
+    expect(html).toContain(
+      '<a href="https://doi.org/10.1/x" target="_blank" rel="noopener noreferrer">the paper<span class="ui-glyph text-link-sign" aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>',
+    );
     expect(html).toContain('<a href="/files/cv.pdf">my CV</a>');
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;');
@@ -414,11 +526,217 @@ describe('the text of an item', () => {
   });
 });
 
+describe('headings and links inside the site', () => {
+  it('never gives a heading an id the page itself uses', async () => {
+    const site = await loadTestSite({
+      'pages/about.md': '---\ntitle: About\n---\n\n## Content\n\nWords.\n\n## Root\n\nWords.\n\n## Site menu\n\nWords.\n\n## Content\n\nMore.\n',
+    });
+    expect(site.site.pages.about.headings.map((h) => h.id)).toEqual(['content-2', 'root-2', 'site-menu-2', 'content-3']);
+    expect(site.site.pages.about.html).not.toContain('id="content"');
+    for (const id of RESERVED_IDS) expect(site.site.pages.about.html).not.toContain(`id="${id}"`);
+  });
+
+  it('reserves every id that is written out in the parts of the page', () => {
+    // An id typed as plain text in src/parts or index.html: id="content", SHEET_ID = 'site-sheet', ...
+    const found = new Set<string>(['root']);
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) walk(path);
+        else if (/\.tsx?$/.test(entry.name) && !/\.test\./.test(entry.name)) {
+          const source = readFileSync(path, 'utf8');
+          for (const m of source.matchAll(/\bid="([^"]+)"/g)) found.add(m[1]);
+          for (const m of source.matchAll(/\b[A-Z_]+_ID = '([^']+)'/g)) found.add(m[1]);
+        }
+      }
+    };
+    walk(resolve(__dirname, '../../src/parts'));
+    expect([...found].sort()).toEqual([...RESERVED_IDS].sort());
+  });
+
+  it('gives the headings of an item an id too', async () => {
+    const site = await loadTestSite({
+      'projects/a-project.md': item('title: A project\ntype: project\ndate: 2025', '## Results\n\nWords.\n\n## Results\n\nMore.'),
+    });
+    expect(site.site.items[0].html).toContain('<h2 id="results">Results</h2>');
+    expect(site.site.items[0].html).toContain('<h2 id="results-2">Results</h2>');
+  });
+
+  it('accepts links to pages, items and headings that exist', async () => {
+    const site = await loadTestSite({
+      'settings.yml': settingsWith('bio:', 'bio: Read [about me](/about/) or see [the start](/).'),
+      'projects/a-project.md': item(
+        'title: A project\ntype: project\ndate: 2025',
+        '[About](/about/#education), [itself](/research/a-project), [the list](/research/), [contact](/contact/index.html), [a structure](/view/1UBQ/), [also](/research/?view=1UBQ).',
+      ),
+    });
+    expect(site.of('warning')).toEqual([]);
+  });
+
+  it('warns about a link to a page that does not exist, and suggests the one meant', async () => {
+    const site = await loadTestSite({
+      'projects/a-project.md': item('title: A project\ntype: project\ndate: 2025', 'First line.\n\nSee [the team](/reserch/a-project/).'),
+      'pages/contact.md': '---\ntitle: Contact\n---\n\nSee [me](/abuot/).\n',
+    });
+    const [warning] = site.of('warning', 'projects/a-project.md');
+    expect(warning.line).toBe(9);
+    expect(warning.text).toContain('the text links to /reserch/a-project/, but there is no such page on this site');
+    expect(warning.text).toContain('Did you mean "/research/a-project/"?');
+    expect(site.of('warning', 'pages/contact.md')[0].text).toContain('Did you mean "/about/"?');
+    // The link is still written out, so fixing the other end is enough.
+    expect(site.site.items[0].html).toContain('href="/reserch/a-project/"');
+  });
+
+  it('warns about a link in the bio, a link to a hidden section and a heading that is not there', async () => {
+    const site = await loadTestSite({
+      'settings.yml': settingsWith('bio:', 'bio: See [my talks](/talks-and-awards/).'),
+      'projects/a-project.md': item('title: A project\ntype: project\ndate: 2025', 'See [my schools](/about/#educaton).'),
+    });
+    const [inSettings] = site.of('warning', 'settings.yml');
+    expect(inSettings.line).toBe(settingsLine('bio:'));
+    expect(inSettings.text).toContain('the text links to /talks-and-awards/, but there is no such page');
+    const [inItem] = site.of('warning', 'projects/a-project.md');
+    expect(inItem.text).toContain('the About page has no heading that gives "#educaton"');
+    expect(inItem.text).toContain('Did you mean "#education"?');
+  });
+});
+
+describe('links in a text that are not a complete address', () => {
+  it('completes a web address typed without https://, and marks it as leaving the site', async () => {
+    const site = await loadTestSite({
+      'settings.yml': settingsWith('bio:', 'bio: I study at [UGM](ugm.ac.id).'),
+      'projects/a-project.md': item(
+        'title: A project\ntype: project\ndate: 2025',
+        'See [the team](www.example.org/team?year=2025#wet-lab), [the lab](example.org) and [mail](mailto:a@example.org).',
+      ),
+    });
+    expect(site.of('warning')).toEqual([]);
+    const html = site.site.items[0].html;
+    expect(html).toContain('<a href="https://www.example.org/team?year=2025#wet-lab" target="_blank" rel="noopener noreferrer">the team<span class="ui-glyph text-link-sign"');
+    expect(html).toContain('href="https://example.org"');
+    expect(html).toContain('<a href="mailto:a@example.org">mail</a>');
+    expect(site.site.settings.bioHtml).toContain('<a href="https://ugm.ac.id" target="_blank"');
+  });
+
+  it('warns about an address that is neither complete nor starts with /, and suggests the page or file meant', async () => {
+    const site = await loadTestSite({
+      'settings.yml': settingsWith('bio:', 'bio: See [my project](a-project).'),
+      'projects/a-project.md': item('title: A project\ntype: project\ndate: 2025', 'First line.\n\nMore in [About](../about/), [the file](a-project.md), [my CV](cv.pdf) and [nothing](somewhere-else).'),
+    });
+    const inItem = site.of('warning', 'projects/a-project.md');
+    expect(inItem).toHaveLength(4);
+    for (const warning of inItem) {
+      expect(warning.line).toBe(9);
+      expect(warning.text).toContain('which is not a complete address, so the link would lead to "page not found"');
+      expect(warning.text).toContain('starting with / (like /igem/igem-2025/)');
+      expect(warning.text).toContain('starting with https://');
+    }
+    expect(inItem[0].text).toContain('the text links to "../about/"');
+    expect(inItem[0].text).toContain('Did you mean "/about/"?');
+    expect(inItem[1].text).toContain('Did you mean "/research/a-project/"?');
+    // A file name is not taken for a website.
+    expect(inItem[2].text).toContain('the text links to "cv.pdf"');
+    expect(inItem[2].text).toContain('Did you mean "files/cv.pdf"?');
+    expect(site.site.items[0].html).toContain('href="cv.pdf"');
+    expect(inItem[3].text).not.toContain('Did you mean');
+    const [inBio] = site.of('warning', 'settings.yml');
+    expect(inBio.line).toBe(settingsLine('bio:'));
+    expect(inBio.text).toContain('Did you mean "/research/a-project/"?');
+  });
+
+  it('accepts a link to a heading of the same text and warns when there is no such heading', async () => {
+    const site = await loadTestSite({
+      'pages/about.md': '---\ntitle: About\n---\n\nJump to [my schools](#education) or [my work](#wrok).\n\n## Education\n\nWords.\n\n## Work\n\nWords.\n',
+      'settings.yml': settingsWith('bio:', 'bio: Read [more](#education).'),
+    });
+    const [inPage] = site.of('warning', 'pages/about.md');
+    expect(site.of('warning', 'pages/about.md')).toHaveLength(1);
+    expect(inPage.line).toBe(5);
+    expect(inPage.text).toContain('the text links to "#wrok", but this text has no heading that gives "#wrok"');
+    expect(inPage.text).toContain('Did you mean "#work"?');
+    expect(inPage.text).toContain('(now: #education, #work)');
+    // The bio is one line without headings: "#education" means nothing there.
+    expect(site.of('warning', 'settings.yml')[0].text).toContain('the text links to "#education", which is not a complete address');
+  });
+
+  it('never gives a heading the id of a row of the menu', async () => {
+    const site = await loadTestSite({
+      'pages/about.md': '---\ntitle: About\n---\n\n## Menu home\n\nWords.\n\n## Menu -- about\n\nWords.\n\n## Menu research branch\n\nWords.\n',
+    });
+    const ids = site.site.pages.about.headings.map((h) => h.id);
+    expect(ids).toEqual(['menu-home', 'menu-about', 'menu-research-branch']);
+    // The menu's rows: always two hyphens in a row, which a heading's id never has.
+    for (const id of ids) expect(id).not.toContain('--');
+    expect(sectionRowId('home')).toBe('menu--home');
+    expect(leafRowId('about', 'menu-home')).toContain('--');
+    for (const id of [sectionRowId('home'), sectionRowId('about'), `${sectionRowId('research')}-branch`, leafRowId('about', ids[0])]) {
+      expect(ids).not.toContain(id);
+      expect(id).toMatch(/--/);
+    }
+  });
+});
+
+describe('files in the wrong place', () => {
+  it('says so for a file outside the folders, an unknown folder, a folder in a folder and an extra page', async () => {
+    const site = await loadTestSite({
+      'my-new-project.md': item('title: New\ntype: project\ndate: 2025'),
+      'project/another.md': item('title: Another\ntype: project\ndate: 2025'),
+      'projects/2025/third.md': item('title: Third\ntype: project\ndate: 2025'),
+      'pages/abuot.md': 'Words.\n',
+      'setings.yml': 'name: X\n',
+    });
+    expect(site.site.items.map((i) => i.slug)).toEqual(['a-project']);
+    expect(site.of('warning', 'my-new-project.md')[0].text).toContain('this file is not in a folder, so it is not on the site');
+    const folder = site.of('warning', 'project/')[0].text;
+    expect(folder).toContain('I don\'t read a folder called "project"');
+    expect(folder).toContain('Did you mean "projects"?');
+    expect(site.of('warning', 'projects/2025/')[0].text).toContain('Move its .md files up into projects');
+    const page = site.of('warning', 'pages/abuot.md')[0].text;
+    expect(page).toContain('the pages folder holds exactly three pages');
+    expect(page).toContain('Did you mean "about.md"?');
+    expect(site.of('warning', 'setings.yml')[0].text).toContain('If it is meant to be settings.yml, rename it to exactly that');
+    expect(site.of('warning')).toHaveLength(5);
+  });
+
+  it('points at a CV that was uploaded under another name', async () => {
+    const site = await loadTestSite({ 'files/cv.pdf': null, 'files/Farrel-CV-2025.pdf': 'x' });
+    expect(site.site.cv).toBeNull();
+    const [todo] = site.of('todo', 'files/');
+    expect(todo.text).toContain('I found files/Farrel-CV-2025.pdf');
+    expect(todo.text).toContain('rename it to cv.pdf');
+  });
+
+  it('says which file is missing when a link points into the files folder', async () => {
+    const site = await loadTestSite({
+      'projects/a-project.md': PROJECT.replace('summary:', 'links:\n  Poster: files/postr.pdf\nsummary:'),
+      'settings.yml': settingsWith('GitHub:', '  CV: files/cv-2025.pdf'),
+      'files/poster.pdf': 'x',
+    });
+    const [inItem] = site.of('warning', 'projects/a-project.md');
+    expect(inItem.line).toBe(6);
+    expect(inItem.text).toContain('the link "Poster" points to files/postr.pdf, but there is no file with that name in the files folder');
+    expect(inItem.text).toContain('Did you mean "files/poster.pdf"?');
+    expect(inItem.text).not.toContain('https://');
+    const [inSettings] = site.of('warning', 'settings.yml');
+    expect(inSettings.text).toContain('the link "CV" points to files/cv-2025.pdf');
+    // Nothing is spelt nearly like it: the names that are there are listed instead.
+    expect(inSettings.text).toContain('The files folder holds: cv.pdf, poster.pdf.');
+  });
+});
+
 describe('the built-in settings', () => {
   it('name proteins that are bundled with the site', () => {
     const bundled = BUNDLED_MODELS.map((m) => m.id as string);
     for (const id of Object.values(PROTEIN_NAMES)) expect(bundled).toContain(id);
     expect(Object.keys(PROTEIN_NAMES)).toContain(DEFAULT_SETTINGS.protein);
+    // The labels that name the proteins (wording.yml, group "proteins") are the same four,
+    // and the built-in wording gives each the name its structure file carries.
+    const camel = (name: string): string => name.replace(/-(\w)/g, (_dash, letter: string) => letter.toUpperCase());
+    expect(Object.keys(DEFAULT_WORDING.proteins).sort()).toEqual(Object.keys(PROTEIN_NAMES).map(camel).sort());
+    for (const [name, id] of Object.entries(PROTEIN_NAMES)) {
+      const label = (DEFAULT_WORDING.proteins as Record<string, string>)[camel(name)];
+      expect(label).toBe(BUNDLED_MODELS.find((m) => m.id === id)?.name);
+    }
   });
 
   it('use colours that are readable (WCAG AA)', () => {

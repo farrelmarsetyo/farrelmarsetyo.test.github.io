@@ -4,6 +4,11 @@
 #  How this file works:
 #   - Each setting is a name, a colon, a space, then the value.
 #   - Lines that start with # are notes for you. The site ignores them.
+#     A note always gets a line of its own: written after a value on the
+#     same line, it would become part of the value.
+#     A # in the middle of a value is fine ("Project #1"). A value that
+#     starts with # or contains a colon followed by a space needs double
+#     quotes around it.
 #   - Keep the spaces at the start of a line exactly as they are.
 #     (Spaces, never the Tab key.)
 #   - Write TODO for anything you don't have yet. Anything that still
@@ -23,6 +28,8 @@ name: Farrel Alfaza Marsetyo
 tagline: Medical student and synthetic biology researcher
 
 # Two or three sentences about you, shown under your name.
+# The site shows the first three lines; a small "More" button under them
+# opens the rest. So put what matters most in the first sentence.
 # The > sign means "this text continues over several lines". Keep the
 # lines below it indented by two spaces.
 bio: >
@@ -32,16 +39,20 @@ bio: >
   genetics. With iGEM UGM I won Gold Medals in 2023 and 2025, and I was
   the team's Wet Lab Leader.
 
-# Where you study or work. Used in search-engine information.
+# Where you study or work. Shown under your name when the tagline above
+# is left empty.
 affiliation: Universitas Gadjah Mada
 
 # A photo of you. Put the file in the images folder and write its name
 # here, for example: farrel.jpg
+# It is shown small and square next to your tagline, so a picture with
+# your face near the middle works best.
 photo: TODO
 
 # The web address of the finished site, for example
-# https://yourname.github.io  It is used for sharing previews and search
-# engines. The site still works while this says TODO.
+# https://yourname.github.io  Nothing on the site uses it yet: it is kept
+# ready for sharing previews and search engines. The site works fine
+# while this says TODO.
 site-address: TODO
 
 
@@ -95,10 +106,12 @@ menu:
 
 # --------------------------- FEATURED CARDS ---------------------------
 
-# The big cards at the top of the content column, in this order.
-# Write the folder and file name of each item.
-# Leave the list empty (featured: []) to feature every item that has
-# "featured: yes" in its own file, newest first.
+# The big cards at the top of the content column.
+# First come the items listed here, in this order: write the folder and
+# file name of each. After them come the items that say "featured: yes"
+# in their own file, newest first, until featured-count (below) is reached.
+# Write featured: [] to use only the "featured: yes" items.
+# An item whose menu section is hidden cannot be a card.
 featured:
   - projects/igem-2025.md
   - projects/igem-2023.md
@@ -117,7 +130,10 @@ menu-side: left
 menu-width: 300
 
 # Starting width of the content column in pixels. Allowed: 280 to 600.
-# Visitors can drag its edge to resize it.
+# Visitors can drag its edge to resize it, and their browser remembers the
+# width they chose. Yours does too: if you have dragged the edge yourself,
+# a change here seems to do nothing on your screen. Double-click the edge
+# to go back to this number.
 content-width: 330
 
 
@@ -127,6 +143,8 @@ content-width: 330
 font: commit-mono
 
 # Size of normal text in pixels. Allowed: 14 to 18.
+# (Visitors who have set larger text in their own browser get it larger
+# in the same proportion.)
 text-size: 15
 
 
@@ -144,6 +162,9 @@ text-size: 15
 
 # Which theme visitors see first.
 # Allowed: system (follow the visitor's device), light, dark.
+# Once someone has pressed Light, Dark or Auto on the site, their browser
+# remembers that choice instead. Yours does too: to see this setting at
+# work, open the site in a private window.
 theme: system
 
 colours-light:
@@ -154,7 +175,7 @@ colours-light:
   accent: "#0b6e69"
 
 colours-dark:
-  background: "#101214"
+  background: "#0f1413"
   text: "#e8eaed"
   muted: "#9198a1"
   line: "#2a2e33"

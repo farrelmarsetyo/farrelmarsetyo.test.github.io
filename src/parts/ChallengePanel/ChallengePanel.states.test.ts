@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { foldWording } from '../../protein/foldWording';
+import { foldWording } from '../../content/foldWording';
 import { proteinStore } from '../../state/proteinStore';
 import type { ProteinState } from '../../state/proteinStore';
 import { ChallengePanel } from './ChallengePanel';

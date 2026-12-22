@@ -1,0 +1,164 @@
+/* Identity: the name at the top of the menu column, and under it the photo,
+   one line about Farrel, the bio and the links.
+   Line heights are rounded up to whole multiples of 4px (20px at the usual
+   text size), so the lines of this block and the 32px rows of the menu below
+   keep the same beat. Each has a plain line height first, for browsers that
+   cannot round. */
+
+/* The name: normal size, bold. (Titles of opened pages are the one larger size, see RightColumn.css.) */
+.identity__name {
+  margin: 0;
+  font-size: var(--text-size);
+  font-weight: 700;
+  line-height: 1.5;
+  line-height: round(up, 1.4em, 4px);
+  overflow-wrap: anywhere;
+}
+
+.identity__name a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.identity__name a:hover {
+  color: var(--accent);
+}
+
+/* The first line starts as far under the name's bar as the first line of the
+   content column starts under its bar (16px, lines 24px high). */
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) 0 var(--space-4);
+}
+
+.identity p {
+  margin: 0;
+}
+
+/* The photo with the line about Farrel next to it. Without a photo: the line alone. */
+.identity__lead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Small and square, with the same thin frame as every picture on the site. */
+.identity__photo {
+  display: block;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--line);
+  object-fit: cover;
+}
+
+.identity__tagline {
+  min-width: 0;
+  line-height: 1.6;
+  line-height: round(up, calc(var(--text-size) * 1.5), 4px);
+  overflow-wrap: anywhere;
+}
+
+/* The bio and, when it is long, the "More" button right under it. */
+.identity__about {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.identity__bio {
+  font-size: var(--text-small);
+  line-height: 1.5;
+  line-height: round(up, 1.5em, 4px);
+  overflow-wrap: anywhere;
+}
+
+/* The first three lines, ending in "…"; "More" opens the rest. The menu is
+   what most visitors came for, so it stays in sight under a long bio.
+   Only where the button can work: a browser with scripts switched off shows
+   the whole bio. Change the 3 (twice) to show more or fewer lines. */
+@media (scripting: enabled) {
+  .identity__bio[data-open='false'] {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+}
+
+/* "More" / "Less": a small word in the accent colour, like the links below.
+   Not shown where it could not do anything (scripts switched off). */
+.identity__more {
+  display: none;
+  margin: 0;
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: var(--text-small);
+  line-height: 1.5;
+  line-height: round(up, 1.5em, 4px);
+  cursor: pointer;
+}
+
+.identity__more:hover {
+  text-decoration: underline;
+}
+
+@media (scripting: enabled) {
+  .identity__more {
+    display: inline-block;
+  }
+}
+
+.identity__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-small);
+  /* Taller than the bio's lines: each link is something to click. */
+  line-height: 1.8;
+  line-height: round(up, 1.8em, 4px);
+  list-style: none;
+}
+
+.identity__links a {
+  text-decoration: none;
+}
+
+.identity__links a:hover {
+  text-decoration: underline;
+}
+
+/* Narrow screens (the menu half of the sheet): less air, and "More" and the
+   links are finger-sized. */
+@media (width < 1100px) {
+  .identity {
+    gap: var(--space-2);
+    padding: var(--space-3) 0 var(--space-2);
+  }
+
+  .identity__more {
+    min-width: var(--touch-height);
+    min-height: var(--touch-height);
+    padding: 0;
+    text-align: left;
+  }
+
+  .identity__links {
+    gap: 0 var(--space-3);
+    line-height: 1.4;
+  }
+
+  .identity__links a {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--touch-height);
+    min-height: var(--touch-height);
+  }
+}

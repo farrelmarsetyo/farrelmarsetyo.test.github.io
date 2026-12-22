@@ -4,14 +4,15 @@
 // reader reads for the canvas. In a browser that cannot show the live view
 // (no WebGL) it shows a still drawing of the folded protein and says why.
 // Safe to change: the class names' styles in ProteinStage.css. The wording is
-// in src/protein/foldWording.ts.
+// in my-site/wording.yml (protein).
 // Do not: render this part in more than one place at a time. There is one
 // protein; it survives navigation because the canvas is created once and is
 // only ever moved, never rebuilt.
 import { useEffect, useId, useRef, useState } from 'react';
 import type { JSX } from 'react';
+import { proteinName } from '../../content';
+import { fillWording, foldWording } from '../../content/foldWording';
 import type { FoldStage } from '../../protein';
-import { fillWording, foldWording } from '../../protein/foldWording';
 import { loadBundledModel } from '../../simulation/data';
 import { proteinCommands, proteinStore } from '../../state/proteinStore';
 import { useProteinStore } from '../../state/useProteinStore';
@@ -111,7 +112,7 @@ function StillDrawing({ proteinId }: { proteinId: string }): JSX.Element {
   return (
     <div className="protein-stage__still">
       {model && model.id === proteinId ? (
-        <StaticProtein model={model} label={fillWording(foldWording.stage.pictureLabel, { name: model.name, n: model.n })} />
+        <StaticProtein model={model} label={fillWording(foldWording.stage.pictureLabel, { name: proteinName(model.id, model.name), n: model.n })} />
       ) : null}
     </div>
   );

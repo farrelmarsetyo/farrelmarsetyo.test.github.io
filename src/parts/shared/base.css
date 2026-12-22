@@ -1,0 +1,94 @@
+/* base.css: the ground every part stands on. Loaded once, by the Shell.
+   Farrel: colours, widths, typeface and text size are NOT set here. They come
+   from my-site/settings.yml and arrive as the variables
+     --bg --text --muted --line --accent --menu-width --content-width --font --text-size
+   Safe to change: the spacing steps and the bar height below. */
+
+:root {
+  /* Spacing steps. Use these (or the plain numbers 4/8/12/16/24/32) for every gap and padding. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  /* The bars at the top of the menu column and the content column: same height, so their lines meet. */
+  --bar-height: 48px;
+  /* Buttons and fields in those bars and in toolbars. */
+  --control-height: 32px;
+  /* The smallest comfortable target for a finger (phone layout). */
+  --touch-height: 44px;
+  /* Dates, counts and other small grey details. */
+  --text-small: calc(var(--text-size) - 2px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  /* The page itself never scrolls: each column scrolls on its own. */
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--text-size);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* One focus ring for everything a keyboard can reach. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A heading that only receives focus after navigation shows no ring (it is not a control). */
+[data-route-focus]:focus {
+  outline: none;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+/* People who asked their device for less motion: nothing slides or fades. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

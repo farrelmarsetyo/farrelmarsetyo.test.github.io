@@ -1,0 +1,194 @@
+/* Shell: the frame of the site.
+   Wide screens (1100px and up): menu | protein | content, full height, each
+   column scrolling on its own, 1px lines between them.
+   Narrow screens: the protein fills the screen, a bar sits at the bottom, and
+   the sheet with menu and content lies over the lower part of the protein.
+   Widths, colours and typeface come from my-site/settings.yml. */
+
+.shell {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* The skip link: off screen until the keyboard reaches it. */
+.shell__skip {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 30;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--text);
+  background: var(--bg);
+  color: var(--text);
+  transform: translateY(-200%);
+}
+
+.shell__skip:focus {
+  transform: none;
+}
+
+.shell__stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The two numbers and the small chart, laid over a corner of the protein. */
+.shell__readout {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-4);
+  pointer-events: none;
+}
+
+.shell__show-sidebars {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+}
+
+.shell__show-sidebars[hidden] {
+  display: none;
+}
+
+.shell__menu,
+.shell__content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+}
+
+/* The content itself. It does not scroll: the part inside decides what scrolls. */
+.shell__main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  outline-offset: -2px;
+}
+
+/* The protein's controls, pinned to the bottom of the content column. */
+.shell__controls {
+  flex: none;
+  padding: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+/* ---- wide screens: three columns ---- */
+
+@media (width >= 1100px) {
+  .shell {
+    /* However far the content column was dragged, the protein keeps at least 320px. */
+    --content-width-used: clamp(var(--content-width-min), var(--content-width), max(var(--content-width-min), 100vw - var(--menu-width) - 320px));
+    grid-template-columns: var(--menu-width) minmax(0, 1fr) var(--content-width-used);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'menu stage content';
+  }
+
+  .shell[data-menu-side='right'] {
+    grid-template-columns: var(--content-width-used) minmax(0, 1fr) var(--menu-width);
+    grid-template-areas: 'content stage menu';
+  }
+
+  .shell__menu {
+    grid-area: menu;
+    border-right: 1px solid var(--line);
+  }
+
+  .shell__content {
+    position: relative;
+    grid-area: content;
+    border-left: 1px solid var(--line);
+  }
+
+  .shell[data-menu-side='right'] .shell__menu {
+    border-right: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  .shell[data-menu-side='right'] .shell__content {
+    border-right: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .shell__stage {
+    grid-area: stage;
+  }
+
+  /* "Hide sidebars": only the protein is left. */
+  .shell[data-sidebars='hidden'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'stage';
+  }
+
+  .shell[data-sidebars='hidden'] .shell__menu,
+  .shell[data-sidebars='hidden'] .shell__content {
+    display: none;
+  }
+}
+
+/* ---- narrow screens: protein, bottom bar, sheet ----
+   Rows, top to bottom: the protein; the protein's controls; the name with
+   "Get started". The sheet (MobileSheet) lies over the first two rows.
+   The pieces of the bar are placed in MobileBar.css. */
+
+@media (width < 1100px) {
+  /* Nothing behind the site to drag into view or to bounce. */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  .shell {
+    /* How much of the protein stays in view above the open sheet:
+       a fifth of the screen, never less than a finger can hit. */
+    --sheet-peek: clamp(56px, 20vh, 180px);
+    --sheet-peek: clamp(56px, 20dvh, 180px);
+    /* As tall as the part of the screen the browser's own bars leave free,
+       so the bottom bar is never under them. */
+    inset: 0 auto auto 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+  }
+
+  /* The protein fills everything above the bar; the sheet lies on top of it. */
+  .shell__stage {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+
+  /* Clear of a notch or a rounded corner. */
+  .shell__readout {
+    top: max(var(--space-3), env(safe-area-inset-top, 0px));
+    left: max(var(--space-3), env(safe-area-inset-left, 0px));
+  }
+
+  /* The bar holds the controls on a phone. */
+  .shell__controls,
+  .shell__show-sidebars {
+    display: none;
+  }
+}
+
+/* A phone on its side or a small tablet: the bar is one row. */
+@media (width >= 840px) and (width < 1100px) {
+  .shell {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+}
+
+/* A phone on its side: little height, so the sheet may come up further. */
+@media (width < 1100px) and (height < 500px) {
+  .shell {
+    --sheet-peek: 56px;
+  }
+}

@@ -1,0 +1,130 @@
+/* LeftColumn: the menu column. Its width is --menu-width (settings.yml).
+   --menu-inset is the space between the column's edges and its text; the
+   toolbar and the menu rows use it too.
+   --menu-gutter is the room a scrollbar takes beside the menu (measured by
+   LeftColumn.tsx: about 11px on Windows and Linux, 0 on a Mac or a phone).
+   --menu-inset-end is what is left of the inset on the scrollbar's side, so
+   that text ends at the same distance from the edge with or without it. */
+
+.left-column {
+  --menu-inset: var(--space-4);
+  --menu-inset-end: max(var(--space-1), var(--menu-inset) - var(--menu-gutter, 0px));
+  /* The theme switch with the room around it and the line above it. */
+  --menu-foot-height: calc(var(--control-height) + 2 * var(--space-4) + 1px);
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  /* Lets the parts inside ask how wide the column is (Toolbar.css). */
+  container-type: inline-size;
+}
+
+/* The name. As high as the bar at the top of the content column, so that
+   their lines meet; taller when a long name needs two lines. */
+.left-column__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--bar-height);
+  padding: var(--space-2) var(--menu-inset-end) var(--space-2) var(--menu-inset);
+  border-bottom: 1px solid var(--line);
+}
+
+/* Bio, toolbar and menu scroll together; the toolbar stays at the top and
+   the theme switch at the bottom. */
+.left-column__scroll {
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--menu-inset-end) 0 var(--menu-inset);
+  /* Rows brought into view by the keyboard stop below the toolbar and above the theme switch, not under them. */
+  scroll-padding-top: calc(var(--control-height) + 2 * var(--space-1));
+  scroll-padding-bottom: calc(var(--control-height) + 2 * var(--space-4) + var(--space-2));
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+.left-column__scroll > * {
+  flex: none;
+}
+
+/* The room under the last row of the menu. */
+.left-column__scroll > .nav-tree {
+  padding-bottom: var(--space-4);
+}
+
+/* The theme switch: pushed to the bottom of the column when the menu is short,
+   held there while a long menu scrolls behind it. Its line and its background
+   reach both edges of the column. As much room around it as around the
+   protein's controls at the bottom of the content column, so the two line up. */
+.left-column__foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  min-height: var(--menu-foot-height);
+  margin: auto calc(-1 * var(--menu-inset-end)) 0 calc(-1 * var(--menu-inset));
+  padding: var(--space-4) var(--menu-inset-end) var(--space-4) var(--menu-inset);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+/* Where a scrollbar takes room beside the menu, the line above the theme
+   switch would stop short of the column's edge: this carries it across. */
+.left-column::after {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--menu-foot-height) - 1px);
+  width: var(--menu-gutter, 0px);
+  border-top: 1px solid var(--line);
+  content: '';
+  pointer-events: none;
+}
+
+/* The name's box leaves the same room for a scrollbar as the box below it,
+   so their right edges stay in one line. */
+.left-column__head {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+/* Narrow screens: the name is already in the bar at the bottom of the screen,
+   so the sheet starts with the bio and leaves more room for the menu. The
+   theme switch comes after the menu and scrolls with it. */
+@media (width < 1100px) {
+  .left-column__head {
+    display: none;
+  }
+
+  .left-column__foot {
+    position: static;
+    min-height: 0;
+    padding-block: var(--space-3);
+  }
+
+  .left-column::after {
+    content: none;
+  }
+
+  .left-column__scroll {
+    scroll-padding-bottom: var(--space-2);
+  }
+}
+
+/* A very low window (a small phone on its side, a zoomed-in page): nothing is
+   pinned to the bottom, every pixel of height goes to the menu. */
+@media (height < 400px) {
+  .left-column__foot {
+    position: static;
+  }
+
+  .left-column::after {
+    content: none;
+  }
+
+  .left-column__scroll {
+    scroll-padding-bottom: var(--space-2);
+  }
+}

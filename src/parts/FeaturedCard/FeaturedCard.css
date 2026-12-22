@@ -1,0 +1,87 @@
+/* FeaturedCard: a big card with a picture on top, in a thin frame.
+   Safe to change: gaps and how many lines the title and the summary may take. */
+
+.featured-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid var(--line);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.featured-card__media {
+  display: block;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+}
+
+/* The card's frame is the picture's frame. */
+.featured-card__media .item-image {
+  border: 0;
+}
+
+.featured-card__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-3);
+}
+
+.featured-card__title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 700;
+  line-height: var(--leading);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
+.featured-card__meta {
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading);
+}
+
+/* The summary: up to four lines, then "…". The item's page has all of it. */
+.featured-card__summary {
+  display: -webkit-box;
+  margin-top: var(--space-2);
+  overflow: hidden;
+  line-height: var(--leading);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
+/* Pointer on the card: the frame and the title take the accent colour. */
+.featured-card:hover {
+  border-color: var(--accent);
+}
+
+.featured-card:hover .featured-card__title {
+  color: var(--accent);
+}
+
+/* In a wide column (see ContentBrowser.css) a featured card that has a row to
+   itself lies on its side: picture left, words right. */
+@container content-column (min-width: 520px) {
+  .content-browser__featured > li:last-child:nth-child(odd) .featured-card {
+    flex-direction: row;
+  }
+
+  .content-browser__featured > li:last-child:nth-child(odd) .featured-card__media {
+    display: flex;
+    flex: 0 0 50%;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+  }
+
+  .content-browser__featured > li:last-child:nth-child(odd) .featured-card__media .item-image {
+    height: 100%;
+  }
+}

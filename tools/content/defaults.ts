@@ -14,7 +14,8 @@
 // checks that the two files list exactly the same labels. Names are written
 // likeThis here and like-this in wording.yml.
 
-import type { FontId, MenuSide, Palette, SectionId, ThemeChoice } from '../../src/content/types';
+import type { FontId, MenuSide, Palette, SectionId, ThemeChoice } from '../../src/content/types.ts';
+import { CONTENT_WIDTH_MAX, CONTENT_WIDTH_MIN } from '../../src/state/storage.ts';
 
 // ---------------------------------------------------------------------------
 // Settings
@@ -60,7 +61,7 @@ export const DEFAULT_SETTINGS = {
     accent: '#0b6e69',
   } as Palette,
   'colours-dark': {
-    background: '#101214',
+    background: '#0f1413',
     text: '#e8eaed',
     muted: '#9198a1',
     line: '#2a2e33',
@@ -78,12 +79,17 @@ export const SETTING_NAMES = Object.keys(DEFAULT_SETTINGS) as SettingName[];
 export const SETTING_RANGES = {
   'featured-count': [0, 4],
   'menu-width': [220, 420],
-  'content-width': [280, 600],
+  // One place for these two numbers: the drag code and the page use them too.
+  'content-width': [CONTENT_WIDTH_MIN, CONTENT_WIDTH_MAX],
   'text-size': [14, 18],
   heat: [0, 100],
 } as const satisfies Partial<Record<SettingName, readonly [number, number]>>;
 
-/** The protein names Farrel can write, and the PDB entry each one stands for. */
+/**
+ * The protein names Farrel can write, and the PDB entry each one stands for.
+ * The same names, written likeThis, are the labels of the "proteins" group of
+ * the wording (trp-cage -> trpCage); a test keeps the two in step.
+ */
 export const PROTEIN_NAMES: Record<string, string> = {
   'trp-cage': '1L2Y',
   villin: '1YRF',
@@ -124,6 +130,9 @@ export const DEFAULT_WORDING = {
     clearFilter: 'Clear filter',
     search: 'Search',
     searchHint: 'Search the site or run a command',
+    shortcutMac: '⌘K',
+    shortcutOther: 'Ctrl K',
+    label: 'Menu tools',
   },
 
   // The menu column.
@@ -131,6 +140,15 @@ export const DEFAULT_WORDING = {
     label: 'Site menu',
     nothingFound: 'Nothing in the menu matches "{query}".',
     aboutThisSimulation: 'About this simulation',
+    branch: 'Pages in {section}',
+    matchesOne: '{count} match',
+    matchesMany: '{count} matches',
+    filteredCount: '{shown} of {count}',
+    headingsOne: '{count} section',
+    headingsMany: '{count} sections',
+    cv: 'CV',
+    bioMore: 'More',
+    bioLess: 'Less',
   },
 
   // The content column (the cards and the page that opens from a card).
@@ -156,24 +174,24 @@ export const DEFAULT_WORDING = {
     showStructure: 'Show structure',
     downloadCv: 'Download CV',
     placeholderImageAlt: 'No picture yet',
-    resize: 'Drag to change the width of this column',
+    resize: 'Width of this column',
+    resizeHint: 'Drag to change the width of this column, or use the arrow keys. Double-click or press Enter to reset it.',
+    categories: 'Categories',
+    nothingYet: 'Nothing to show here yet.',
     pageNotFound: 'Page not found',
     pageNotFoundText: "There is nothing at this address. It may have been moved or renamed.",
     goHome: 'Go to the start page',
+    metaLine: '{type} · {date}',
+    browserTitle: '{page} · {name}',
   },
 
-  // The names of the kinds of item, for one and for several.
+  // The names of the kinds of item, as written on a card.
   types: {
-    projectOne: 'Project',
-    projectMany: 'Projects',
-    igemOne: 'iGEM project',
-    igemMany: 'iGEM projects',
-    publicationOne: 'Publication',
-    publicationMany: 'Publications',
-    talkOne: 'Talk',
-    talkMany: 'Talks',
-    awardOne: 'Award',
-    awardMany: 'Awards',
+    project: 'Project',
+    igem: 'iGEM project',
+    publication: 'Publication',
+    talk: 'Talk',
+    award: 'Award',
   },
 
   // The light / dark switch.
@@ -181,7 +199,8 @@ export const DEFAULT_WORDING = {
     label: 'Colour theme',
     light: 'Light',
     dark: 'Dark',
-    system: 'Same as device',
+    system: 'Auto',
+    systemHint: 'Same as your device',
   },
 
   // The search box that opens with Ctrl+K or Cmd+K.
@@ -202,6 +221,28 @@ export const DEFAULT_WORDING = {
     showSidebars: 'Show sidebars',
     noResults: 'Nothing matches "{query}".',
     close: 'Close',
+    current: 'in use',
+    pause: 'Pause the simulation',
+    resume: 'Resume the simulation',
+    unfold: 'Unfold the protein',
+    refold: 'Fold the protein again',
+    resetView: 'Reset the view of the protein',
+    stopChallenge: 'Stop "{challenge}"',
+    expandMenu: 'Expand all menu sections',
+    collapseMenu: 'Collapse all menu sections',
+    openLink: 'Open {name}',
+    writeEmail: 'Write an email',
+    resultCountOne: '{count} result',
+    resultCountMany: '{count} results',
+    keyMove: '↑↓',
+    hintMove: 'to move',
+    keyRun: 'Enter',
+    hintRun: 'to open',
+    keyClose: 'Esc',
+    hintClose: 'to close',
+    keySearch: '/',
+    keysOff: 'Turn off the {key} key shortcut',
+    keysOn: 'Turn on the {key} key shortcut',
   },
 
   // Phones and other narrow screens.
@@ -210,18 +251,119 @@ export const DEFAULT_WORDING = {
     openMenu: 'Menu',
     close: 'Close',
     sheetLabel: 'Menu and content',
+    sheetParts: 'Show the menu or the content',
   },
 
   // Words for people who use a keyboard or a screen reader.
   accessibility: {
     skipToContent: 'Skip to content',
     proteinRegion: 'Protein',
-    canvasDescription:
-      'A three-dimensional model of the protein {protein}, drawn as a chain of beads, one per residue. It folds and unfolds as the simulation runs.',
-    noWebgl:
-      'This browser cannot show the moving 3D model, so this is a still picture of {protein} in its folded shape.',
-    loadingProtein: 'Loading the protein',
     externalLink: 'opens in a new tab',
+  },
+
+  // The small signs made of characters that stand in for icons.
+  signs: {
+    collapsed: '[+]',
+    expanded: '[-]',
+    back: '<-',
+    external: '↗',
+    close: '×',
+    prompt: '>',
+    hideSidebars: '<->',
+    expandAll: '++',
+    collapseAll: '--',
+    filter: '/',
+  },
+
+  // The protein in the middle of the page.
+  protein: {
+    label: 'Folding simulation',
+    description:
+      'A live simulation of {name}: a chain of {n} beads, one per amino acid, folding into its known shape.',
+    keyboardHelp:
+      'Arrow keys turn the protein. Plus and minus zoom in and out. 0 or Home resets the view. Escape lets go of a residue.',
+    loading: 'Loading the protein…',
+    noWebgl: 'This browser cannot show the live 3D view.',
+    failed: 'The 3D view could not be loaded. Check the connection and reload the page.',
+    proteinFailed: 'This protein could not be loaded. Check the connection and choose it again.',
+    residue: '{name} {number}',
+    playFolding: 'Play folding',
+    pictureLabel: 'Drawing of {name} in its folded shape: a chain of {n} amino acids.',
+  },
+
+  // The everyday names of the proteins that come with the site.
+  proteins: {
+    trpCage: 'Trp-cage',
+    villin: 'Villin headpiece',
+    proteinG: 'Protein G B1 domain',
+    ubiquitin: 'Ubiquitin',
+  },
+
+  // The controls of the protein: heat, unfold, pause and the list of proteins.
+  controls: {
+    label: 'Folding controls',
+    protein: 'Protein',
+    proteinOption: '{name} ({id}, {n} residues)',
+    proteinDetail: '{id} · {n} residues',
+    proteinShown: '{name} {id}, {n} residues. Choose a protein',
+    heat: 'Heat',
+    heatCold: 'cold',
+    heatHot: 'hot',
+    heatValue: '{value} out of 100',
+    unfold: 'Unfold',
+    refold: 'Fold again',
+    pause: 'Pause',
+    resume: 'Resume',
+    resetView: 'Reset view',
+    more: 'More',
+    moreLabel: 'More controls',
+  },
+
+  // The numbers shown over the protein.
+  readout: {
+    label: 'How folded the protein is',
+    percentFolded: '{percent}% folded',
+    rmsd: 'RMSD {value} Å',
+    none: '–',
+    announce: '{phase}. {percent}% folded.',
+  },
+
+  // One or two words for what the protein is doing right now.
+  phase: {
+    loading: 'Loading',
+    still: 'Folded',
+    folding: 'Folding',
+    folded: 'Folded',
+    unfolding: 'Unfolding',
+    unfolded: 'Unfolded',
+    pulling: 'Pulling',
+    challenge: 'Your turn',
+    won: 'You folded it',
+    error: 'Not running',
+  },
+
+  // The "Fold it yourself" game.
+  challenge: {
+    start: 'Fold it yourself',
+    stop: 'Stop',
+    elapsed: 'Time {time}',
+    won: 'Folded in {time}',
+    best: 'Best {time}',
+    instruction:
+      'Drag the two ringed ends of a dashed line together and hold them: the pair locks. The clock starts with your first pull.',
+    locked: 'Pairs locked: {count}',
+    goal: 'Goal {percent}%',
+    newBest: 'New best',
+    again: 'Try again',
+    done: 'Done',
+  },
+
+  // The "About this simulation" window. Its text is in pages/about-this-simulation.md.
+  simulationInfo: {
+    close: 'Close',
+    sourcesLoading: 'Loading the references…',
+    pdbLink: 'PDB entry {id}',
+    doiLink: 'DOI {doi}',
   },
 
   // View mode: the molecule viewer.

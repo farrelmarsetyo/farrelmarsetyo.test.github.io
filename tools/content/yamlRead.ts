@@ -7,14 +7,31 @@
 //  2. When the file cannot be read, the problem is explained in plain words
 //     (tabs, spaces that do not line up, a colon inside a value, a quote that
 //     never closes) instead of the library's own wording.
+//  3. A # in the middle of a value is part of the value ("Project #1 results").
+//     Only a line that starts with # is a note. (A value that starts with #
+//     and has no quotes is still lost; it is handed on as `lostToHash` so the
+//     loader can say so.) A value followed by " # words" is kept whole too,
+//     but that is how a note is usually written, so it is handed on as
+//     `trailingNote` and the loader asks which of the two was meant.
 
 import { LineCounter, isAlias, isMap, isScalar, isSeq, parseDocument } from 'yaml';
-import type { Node } from 'yaml';
+import type { Node, Scalar } from 'yaml';
 
 export interface YText {
   kind: 'text';
   value: string;
   line: number;
+  /**
+   * Set when the value is empty because it started with a # and had no quotes
+   * around it: what was typed, "#" included. The whole value was read as a note.
+   */
+  lostToHash?: string;
+  /**
+   * Set when a value without quotes has " # " in it ("iGEM # competition"):
+   * the part after the #. It is kept as part of the value, but it was
+   * probably meant as a note. See trailingNotes().
+   */
+  trailingNote?: string;
 }
 export interface YEntry {
   key: string;
@@ -48,7 +65,16 @@ export type YamlResult =
  * `firstLine` is the line number, in the real file, of the block's first line
  * (1 for a whole file; more for the details block of a content file).
  */
-export function readYaml(source: string, firstLine = 1): YamlResult {
+export interface ReadYamlOptions {
+  /**
+   * How a message names the thing a line sets: by default "the title", "the
+   * tagline". wording.yml passes its own, so its messages say 'the label "back"'.
+   */
+  nameOf?: (key: string) => string;
+}
+
+export function readYaml(source: string, firstLine = 1, options: ReadYamlOptions = {}): YamlResult {
+  const nameOf = options.nameOf ?? ((key: string) => `the ${key}`);
   const lineCounter = new LineCounter();
   const doc = parseDocument(source, {
     schema: 'failsafe',
@@ -68,7 +94,7 @@ export function readYaml(source: string, firstLine = 1): YamlResult {
     .sort((a, b) => a.pos - b.pos);
 
   if (problems.length > 0) {
-    const problem = diagnose(source, problems);
+    const problem = diagnose(source, problems, nameOf);
     return { ok: false, problem: { line: problem.line + firstLine - 1, text: problem.text } };
   }
 
@@ -77,7 +103,38 @@ export function readYaml(source: string, firstLine = 1): YamlResult {
     return start === undefined ? fallback : lineCounter.linePos(start).line + firstLine - 1;
   };
 
-  const convert = (node: unknown, fallbackLine: number): YValue => {
+  /** From this position to the end of its line. */
+  const restOfLine = (from: number): string => {
+    const end = source.indexOf('\n', from);
+    return source.slice(from, end === -1 ? source.length : end).replace(/\r$/, '');
+  };
+
+  /**
+   * What was typed for a value without quotes, when the YAML rules would cut
+   * it short or change it: text followed by " # more text", or a value that
+   * starts with & or ! (which YAML reads as an instruction to itself).
+   * `typedFrom` is where the value starts on its line when that is known.
+   * null: the value is fine as the library read it.
+   */
+  const asTyped = (node: Scalar, typedFrom: number | undefined): { value: string; lostToHash?: string; trailingNote?: string } | null => {
+    if (node.type !== 'PLAIN' || !node.range) return null;
+    const [start, valueEnd] = node.range;
+    const noted = typeof node.comment === 'string' && /^[ \t]*#/.test(restOfLine(valueEnd));
+    const marked = Boolean(node.anchor) || node.tag === '!';
+    if (!noted && !marked) return null;
+    if (marked && typedFrom !== undefined) {
+      return { value: restOfLine(typedFrom).replace(/^\s*:\s*/, '').trim() };
+    }
+    if (!noted) return null;
+    const typed = `${source.slice(start, valueEnd)}${restOfLine(valueEnd)}`.replace(/\s*\r?\n\s*/g, ' ').trim();
+    // The whole value is a note: nothing is left of it. The loader explains (see lostToHash).
+    if (node.value === null || node.value === undefined || String(node.value) === '') return { value: '', lostToHash: typed };
+    // "value # words": a # with a space on both sides is how a note is usually written.
+    const note = /\s#\s+(\S.*)$/.exec(typed);
+    return note ? { value: typed, trailingNote: note[1] } : { value: typed };
+  };
+
+  const convert = (node: unknown, fallbackLine: number, typedFrom?: number): YValue => {
     if (isMap(node)) {
       const line = lineOf(node, fallbackLine);
       const entries: YEntry[] = [];
@@ -85,7 +142,7 @@ export function readYaml(source: string, firstLine = 1): YamlResult {
         const keyNode = pair.key as Node | null;
         const keyLine = lineOf(keyNode, line);
         const key = isScalar(keyNode) ? String(keyNode.value ?? '') : String(keyNode ?? '');
-        entries.push({ key: key.trim(), line: keyLine, value: convert(pair.value, keyLine) });
+        entries.push({ key: key.trim(), line: keyLine, value: convert(pair.value, keyLine, keyNode?.range?.[1]) });
       }
       return { kind: 'map', line, entries };
     }
@@ -94,10 +151,14 @@ export function readYaml(source: string, firstLine = 1): YamlResult {
       return { kind: 'list', line, items: node.items.map((item) => convert(item, line)) };
     }
     if (isScalar(node)) {
-      const value = node.value === null || node.value === undefined ? '' : String(node.value);
+      const typed = asTyped(node, typedFrom);
+      const value = typed ? typed.value : node.value === null || node.value === undefined ? '' : String(node.value);
       // An empty value has no position of its own: use the line of its name.
       const line = value === '' ? fallbackLine : lineOf(node, fallbackLine);
-      return { kind: 'text', value: value.trim(), line };
+      const text: YText = { kind: 'text', value: value.trim(), line };
+      if (typed?.lostToHash !== undefined) text.lostToHash = typed.lostToHash;
+      if (typed?.trailingNote !== undefined) text.trailingNote = typed.trailingNote;
+      return text;
     }
     if (isAlias(node)) return { kind: 'text', value: `*${node.source}`, line: fallbackLine };
     return { kind: 'text', value: '', line: fallbackLine };
@@ -105,6 +166,57 @@ export function readYaml(source: string, firstLine = 1): YamlResult {
 
   if (doc.contents === null) return { ok: true, root: null };
   return { ok: true, root: convert(doc.contents, firstLine) };
+}
+
+/**
+ * The explanation for a value that was lost because it starts with # and has
+ * no quotes (see YText.lostToHash). `name` is the name before the colon.
+ */
+export function hashHelp(name: string, lost: string): string {
+  return (
+    `the value of "${name}" starts with a #, and without quotes everything from a # at the start is read as a note, so nothing is left of it. ` +
+    `Put it in double quotes, like this: ${name}: "${lost.replace(/"/g, '\\"')}"`
+  );
+}
+
+/** A value that has " # words" after it, and where it is (see YText.trailingNote). */
+export interface TrailingNote {
+  line: number;
+  /** The name before the colon; null for a line of a list ("- value # words"). */
+  name: string | null;
+  /** The whole value as it is used, # included. */
+  value: string;
+  /** The words after the #. */
+  note: string;
+}
+
+/** Every value in the file that has " # words" after it, top to bottom. */
+export function trailingNotes(root: YValue | null): TrailingNote[] {
+  const found: TrailingNote[] = [];
+  const walk = (value: YValue, name: string | null): void => {
+    if (value.kind === 'text') {
+      if (value.trailingNote !== undefined) found.push({ line: value.line, name, value: value.value, note: value.trailingNote });
+    } else if (value.kind === 'map') {
+      for (const entry of value.entries) walk(entry.value, entry.key);
+    } else {
+      for (const item of value.items) walk(item, null);
+    }
+  };
+  if (root) walk(root, null);
+  return found;
+}
+
+/**
+ * What to tell Farrel about a value with " # words" after it. The words are
+ * kept (a # in the middle of a text is allowed), so the message says both
+ * ways out: move the note, or put the text in quotes.
+ */
+export function trailingNoteHelp(found: TrailingNote): string {
+  return (
+    `${found.name === null ? 'the value on this line' : `the value of "${found.name}"`} is read as "${found.value}", with the # and the words after it: only a line that starts with # is a note. ` +
+    `If "${found.note}" was a note for yourself, move it to a line of its own that starts with #. ` +
+    `If it belongs to the text, put the whole value in double quotes and this message goes away.`
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -156,12 +268,30 @@ function nextContentLine(lines: string[], index: number): number {
   return -1;
 }
 
+/** Where the words of a line start: after its spaces and, in a list, after the dash. */
+function wordsStartAt(line: string): number {
+  const dash = /^ *-\s+/.exec(line);
+  return dash ? dash[0].length : indentOf(line);
+}
+
 function indentationProblem(lines: string[], index: number): YamlProblem | null {
   const above = previousContentLine(lines, index);
   if (above < 0) return null;
   const here = indentOf(lines[index]);
   const there = indentOf(lines[above]);
   if (here === there) return null;
+  // The line above is the odd one out: the lines on both sides of it line up
+  // with each other and it starts further left (it lost its spaces). Point at
+  // that line, not at the innocent one after it.
+  const before = previousContentLine(lines, above);
+  if (before >= 0 && there < here && wordsStartAt(lines[before]) === here && splitLine(lines[above]).value !== '') {
+    return {
+      line: above + 1,
+      text:
+        `the line "${show(lines[above])}" starts with ${spaces(there)}, but the lines above and below it start with ${spaces(here)}, so it has dropped out of its group. ` +
+        `Put ${spaces(here)} at the start of that line (with the space bar, not Tab) so it lines up with them.`,
+    };
+  }
   return {
     line: index + 1,
     text:
@@ -182,7 +312,7 @@ function unclosedQuoteLine(lines: string[]): number {
   return -1;
 }
 
-function diagnose(source: string, problems: RawProblem[]): YamlProblem {
+function diagnose(source: string, problems: RawProblem[], nameOf: (key: string) => string): YamlProblem {
   const lines = source.split(/\r?\n/);
 
   // 1. A Tab at the start of a line. Always the first thing to fix.
@@ -227,7 +357,7 @@ function diagnose(source: string, problems: RawProblem[]): YamlProblem {
       return {
         line: index + 1,
         text:
-          `the ${key} contains a colon followed by a space ("${show(value)}"), and this kind of file reads that as the start of a new setting. ` +
+          `${nameOf(key)} contains a colon followed by a space ("${show(value)}"), and this kind of file reads that as the start of a new setting. ` +
           `Put the whole text in double quotes, like this: ${key}: ${quoted}`,
       };
     }

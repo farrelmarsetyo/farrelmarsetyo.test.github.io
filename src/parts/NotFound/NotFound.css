@@ -1,0 +1,35 @@
+/* NotFound: the short "page not found" message.
+   Safe to change: gaps and sizes. */
+
+.not-found__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--gutter-end) var(--space-6) var(--gutter);
+  overflow-wrap: anywhere;
+}
+
+.not-found p {
+  margin: 0;
+}
+
+.not-found__text {
+  color: var(--muted);
+}
+
+.not-found__actions {
+  margin-top: var(--space-1);
+}
+
+/* A long label may wrap in a narrow column instead of sticking out. */
+.not-found__actions .ui-button {
+  min-height: var(--control-height);
+  padding-block: var(--space-1);
+  white-space: normal;
+}
+
+@media (width < 1100px) {
+  .not-found__actions .ui-button {
+    min-height: var(--touch-height);
+  }
+}

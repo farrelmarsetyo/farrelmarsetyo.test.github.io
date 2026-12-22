@@ -5,12 +5,12 @@
 // likeThis in the code. Anything missing or misspelt falls back to the
 // built-in label in defaults.ts with a warning.
 
-import { DEFAULT_WORDING } from './defaults';
-import type { Wording } from './defaults';
-import type { Message } from './messages';
-import { MessageList } from './messages';
-import { camelToKebab, didYouMean, hasTodo, kebabToCamel } from './text';
-import { readYaml } from './yamlRead';
+import { DEFAULT_WORDING } from './defaults.ts';
+import type { Wording } from './defaults.ts';
+import type { Message } from './messages.ts';
+import { MessageList } from './messages.ts';
+import { camelToKebab, didYouMean, hasTodo, kebabToCamel } from './text.ts';
+import { hashHelp, readYaml, trailingNoteHelp, trailingNotes } from './yamlRead.ts';
 
 export const WORDING_FILE = 'wording.yml';
 
@@ -39,7 +39,7 @@ export function readWording(source: string | null, messages: Message[]): Wording
     return wording;
   }
 
-  const parsed = readYaml(source);
+  const parsed = readYaml(source, 1, { nameOf: (key) => `the label "${key}"` });
   if (!parsed.ok) {
     msgs.error(parsed.problem.text, parsed.problem.line);
     return wording;
@@ -51,6 +51,10 @@ export function readWording(source: string | null, messages: Message[]): Wording
     return wording;
   }
 
+  // "back: Back # the arrow button": the note would be shown as part of the label.
+  for (const found of trailingNotes(parsed.root)) msgs.warning(trailingNoteHelp(found), found.line);
+
+  const sourceLines = source.split(/\r?\n/);
   const groupNames = Object.keys(defaults).map(camelToKebab);
   const seenGroups = new Set<string>();
 
@@ -86,13 +90,25 @@ export function readWording(source: string | null, messages: Message[]): Wording
       seenLabels.add(key);
       const fallback = defaults[group][key];
       if (entry.value.kind !== 'text') {
+        // "back: [Back]" or "hint: {keys} to move": the bracket starts a list or a group in this kind of file.
+        const typed = (sourceLines[entry.line - 1] ?? '').replace(/^[^:]*:\s*/, '').trim();
+        const bracket = /^[[{]/.exec(typed)?.[0];
         msgs.warning(
-          `the label "${where}" should be one line of text. I'm using the built-in wording "${fallback}".`,
+          bracket
+            ? `the label "${where}" starts with ${bracket} and has no quotes around it, and this kind of file reads a ${bracket} at the start as something other than text. Put the whole label in double quotes, like this: ${entry.key}: "${typed.replace(/"/g, '\\"')}"  I'm using the built-in wording "${fallback}" for now.`
+            : `the label "${where}" should be one line of text, but I found ${entry.value.kind === 'list' ? 'a list' : 'a group of lines'} under it. Put the whole label on one line after the colon. I'm using the built-in wording "${fallback}" for now.`,
           entry.line,
         );
         continue;
       }
       const value = entry.value.value;
+      if (value === '' && entry.value.lostToHash !== undefined) {
+        msgs.warning(
+          `${hashHelp(entry.key, entry.value.lostToHash)}  I'm using the built-in wording "${fallback}" for now.`,
+          entry.line,
+        );
+        continue;
+      }
       if (value === '') {
         msgs.warning(
           `the label "${where}" is empty, so I'm using the built-in wording "${fallback}". Write the words you want after the colon.`,

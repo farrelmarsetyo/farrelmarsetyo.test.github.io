@@ -1,0 +1,207 @@
+/* MobileBar: the bottom bar of the phone layout.
+   Narrow phones: two rows. The protein's controls above; the name and
+   "Get started" below, where a thumb reaches them.
+   From 840px wide (a phone on its side, a small tablet): one row,
+   name | controls | "Get started".
+   The three pieces are placed in the Shell's grid (see the end of
+   Shell.css), which is why the sheet can slide up over the controls and
+   stop exactly above the name. */
+
+.mobile-bar {
+  display: none;
+}
+
+@media (width < 1100px) {
+  .mobile-bar {
+    display: contents;
+  }
+
+  /* ---- the protein's controls: second row ---- */
+
+  .mobile-bar__controls {
+    z-index: 5;
+    grid-area: 2 / 1 / 3 / -1;
+    min-width: 0;
+    /* A phone on its side: keep clear of the notch. */
+    padding-right: env(safe-area-inset-right, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  /* The bar draws the line above the controls itself, and the row with the
+     name below carries the room for the phone's home indicator. */
+  .mobile-bar__controls .fold-controls--bar {
+    border-top: 0;
+  }
+
+  .mobile-bar__controls .fold-controls--bar .fold-controls__row {
+    padding-bottom: 0;
+  }
+
+  /* ---- the name and "Get started": bottom row ---- */
+
+  .mobile-bar__identity,
+  .mobile-bar__action {
+    z-index: 11;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    padding-top: var(--space-2);
+    padding-bottom: max(var(--space-2), env(safe-area-inset-bottom, 0px));
+    /* Only drawn while the sheet is up; always there, so nothing moves by a pixel. */
+    border-top: 1px solid transparent;
+    background: var(--bg);
+  }
+
+  .mobile-bar[data-sheet-open='true'] .mobile-bar__identity,
+  .mobile-bar[data-sheet-open='true'] .mobile-bar__action {
+    border-top-color: var(--line);
+  }
+
+  /* The name with one line about Farrel under it. */
+  .mobile-bar__identity {
+    grid-area: 3 / 1;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding-left: max(var(--space-3), env(safe-area-inset-left, 0px));
+  }
+
+  .mobile-bar__action {
+    grid-area: 3 / 2;
+    padding-right: max(var(--space-3), env(safe-area-inset-right, 0px));
+    padding-left: var(--space-2);
+  }
+
+  /* The name: one line; on a very narrow phone it may take two rather than be cut short. */
+  .mobile-bar__name {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    /* With the line under it the two are as tall as the button next to them; alone, the name is. */
+    min-height: var(--touch-height);
+    color: var(--text);
+    font-weight: 700;
+    line-height: 1.25;
+    text-decoration: none;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-bar__name:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* Small and grey, never more than two lines. The name above it stays the thing to press:
+     its target reaches down over this line (see ::after). */
+  .mobile-bar__line {
+    display: -webkit-box;
+    max-width: 100%;
+    margin: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--text-small);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    pointer-events: none;
+  }
+
+  .mobile-bar__identity:has(.mobile-bar__line) {
+    position: relative;
+  }
+
+  .mobile-bar__identity:has(.mobile-bar__line) .mobile-bar__name {
+    min-height: 0;
+  }
+
+  .mobile-bar__identity:has(.mobile-bar__line) .mobile-bar__name::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+
+  /* "Get started": the one filled button on the screen. */
+  .mobile-bar__start {
+    display: inline-grid;
+    flex: none;
+    align-items: center;
+    justify-items: center;
+    min-height: var(--touch-height);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--text);
+    border-radius: 0;
+    background: var(--text);
+    color: var(--bg);
+    font: inherit;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* While the sheet is up it says "Close" and steps back: an outline. */
+  .mobile-bar[data-sheet-open='true'] .mobile-bar__start {
+    border-color: var(--muted);
+    background: var(--bg);
+    color: var(--text);
+    font-weight: 400;
+  }
+
+  /* Both words lie in the same place; the one that does not apply is unseen. */
+  .mobile-bar__word {
+    grid-area: 1 / 1;
+  }
+
+  .mobile-bar__word[data-shown='false'] {
+    visibility: hidden;
+  }
+}
+
+/* ---- one row: name | controls | "Get started" ---- */
+
+@media (width >= 840px) and (width < 1100px) {
+  .mobile-bar__identity {
+    grid-area: 2 / 1;
+  }
+
+  .mobile-bar__controls {
+    grid-area: 2 / 2;
+    padding: 0;
+  }
+
+  .mobile-bar__action {
+    grid-area: 2 / 3;
+    padding-left: 0;
+  }
+
+  .mobile-bar__identity,
+  .mobile-bar__action,
+  .mobile-bar[data-sheet-open='true'] .mobile-bar__identity,
+  .mobile-bar[data-sheet-open='true'] .mobile-bar__action {
+    border-top-color: var(--line);
+  }
+
+  /* Here the controls are the last row again and keep their own room for the home indicator. */
+  .mobile-bar__controls .fold-controls--bar .fold-controls__row {
+    padding-bottom: max(var(--space-2), env(safe-area-inset-bottom, 0px));
+  }
+
+  /* The pop-up behind "More" is as wide as the controls, not as the screen: give it sides. */
+  .mobile-bar__controls .fold-controls__more {
+    border-right: 1px solid var(--line);
+    border-left: 1px solid var(--line);
+  }
+
+  /* The sheet does not cover this row, so the controls step aside while it is up
+     (their pop-ups would otherwise open over the sheet). */
+  .mobile-bar[data-sheet-open='true'] .mobile-bar__controls > * {
+    visibility: hidden;
+  }
+}

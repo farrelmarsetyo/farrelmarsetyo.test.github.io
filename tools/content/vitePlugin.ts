@@ -9,15 +9,22 @@
 //
 // When building (npm run build): the report is printed. If it contains a
 // mistake, the build stops with the report and exit code 1, without a stack
-// trace. Resized pictures go to dist/img/, my-site/files/* to dist/files/.
+// trace. Resized pictures go to dist/img/, my-site/files/* to dist/files/,
+// the chosen typeface to dist/fonts/.
+//
+// It also fills in the <head> of index.html (title, description, colours,
+// widths, typeface: see head.ts) wherever the page says <!--site:head-->.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite';
-import type { SiteContent } from '../../src/content/types';
-import type { Asset, LoadResult } from './loadSite';
-import { loadSite } from './loadSite';
-import { countMessages, formatReport, printReport } from './report';
+import type { SiteContent } from '../../src/content/types.ts';
+import { siteFont } from './fonts.ts';
+import type { SiteFont } from './fonts.ts';
+import { HEAD_MARKER, siteHead } from './head.ts';
+import type { Asset, LoadResult } from './loadSite.ts';
+import { loadSite } from './loadSite.ts';
+import { countMessages, formatReport, printReport } from './report.ts';
 
 const VIRTUAL_ID = 'virtual:site-content';
 const RESOLVED_ID = '\0virtual:site-content';
@@ -30,6 +37,7 @@ const MIME: Record<string, string> = {
   '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain; charset=utf-8',
+  '.woff2': 'font/woff2',
 };
 
 export interface SiteContentPluginOptions {
@@ -44,6 +52,19 @@ export function siteContent(options: SiteContentPluginOptions = {}): Plugin {
   let lastGood: SiteContent | null = null;
   let assets: Asset[] = [];
   let loading: Promise<void> | null = null;
+  let warnedAboutFont = false;
+
+  /** The files and rules of the typeface chosen in settings.yml. */
+  const font = (site: SiteContent): SiteFont => {
+    const found = siteFont(site.settings.font, config.root, base);
+    if (!found.found && !warnedAboutFont) {
+      warnedAboutFont = true;
+      config.logger.warn(
+        `The typeface "${site.settings.font}" is not installed, so the site uses the device's own monospace typeface. Run "npm install" to fix this.`,
+      );
+    }
+    return found;
+  };
 
   const load = async (): Promise<LoadResult> =>
     loadSite(dir, { base, cacheDir: resolve(config.root, 'node_modules/.cache/site-images') });
@@ -92,7 +113,8 @@ export function siteContent(options: SiteContentPluginOptions = {}): Plugin {
 
     configResolved(resolved) {
       config = resolved;
-      dir = resolve(resolved.root, options.dir ?? 'my-site');
+      // SITE_CONTENT_DIR points the build at another content folder (used to try the site with test content).
+      dir = resolve(resolved.root, options.dir ?? process.env.SITE_CONTENT_DIR ?? 'my-site');
       base = resolved.base.endsWith('/') ? resolved.base : `${resolved.base}/`;
     },
 
@@ -121,9 +143,20 @@ export function siteContent(options: SiteContentPluginOptions = {}): Plugin {
     },
 
     generateBundle() {
-      for (const asset of assets) {
+      const fonts = lastGood ? font(lastGood).assets : [];
+      for (const asset of [...assets, ...fonts]) {
         this.emitFile({ type: 'asset', fileName: asset.to, source: readFileSync(asset.from) });
       }
+    },
+
+    transformIndexHtml: {
+      // After Vite's own work on the page, so the generated tags are written exactly as head.ts made them.
+      order: 'post',
+      handler(html) {
+        // Only the site's own page asks for this; the developer test pages do not.
+        if (!lastGood || !html.includes(HEAD_MARKER)) return html;
+        return html.replace(HEAD_MARKER, siteHead(lastGood, font(lastGood)));
+      },
     },
 
     configureServer(server) {
@@ -145,7 +178,7 @@ export function siteContent(options: SiteContentPluginOptions = {}): Plugin {
         const url = decodeURI((req.url ?? '').split('?')[0]);
         if (!url.startsWith(base)) return next();
         const path = url.slice(base.length);
-        const asset = assets.find((a) => a.to === path);
+        const asset = assets.find((a) => a.to === path) ?? (lastGood ? font(lastGood).assets.find((a) => a.to === path) : undefined);
         const file = asset
           ? asset.from
           : path.startsWith('files/') && !path.includes('..')

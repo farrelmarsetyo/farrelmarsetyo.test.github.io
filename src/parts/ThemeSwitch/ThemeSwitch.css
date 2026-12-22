@@ -1,0 +1,78 @@
+/* ThemeSwitch: three choices joined into one control at the bottom of the
+   menu column. The chosen one is filled. */
+
+.theme-switch {
+  display: flex;
+  min-width: 0;
+}
+
+.theme-switch__option {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: var(--control-height);
+  /* The three share their inner borders. */
+  margin: 0 0 0 -1px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--muted);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-small);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.theme-switch__option:first-child {
+  margin-left: 0;
+}
+
+/* Words that do not fit are cut with "…" instead of breaking the row. */
+.theme-switch__word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme-switch__option:hover {
+  color: var(--text);
+}
+
+.theme-switch__option[aria-checked='true'] {
+  z-index: 1;
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+.theme-switch__option:focus-visible {
+  z-index: 2;
+}
+
+@media (width < 1100px) {
+  .theme-switch__option {
+    height: var(--touch-height);
+  }
+}
+
+/* A narrow menu column with large text: less room at the sides before a word is cut. */
+@container (width < 270px) {
+  .theme-switch__option {
+    padding: 0 var(--space-1);
+  }
+}
+
+/* High-contrast mode: the chosen option is marked with a background colour,
+   which the browser would remove. Use the visitor's own "selected" colours. */
+@media (forced-colors: active) {
+  .theme-switch__option[aria-checked='true'] {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+}

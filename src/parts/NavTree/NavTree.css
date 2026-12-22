@@ -1,0 +1,45 @@
+/* NavTree: the menu tree.
+   The measures below are shared with NavTreeRow.css. They are counted in
+   characters (ch), so the tree keeps its shape in every typeface and text size:
+     --tree-sign  the width of the [+] / [-] sign
+     --tree-gap   the space between the sign and the words
+     --tree-pad   room around a row's words for the focus ring
+     --tree-row   the height of every row */
+
+.nav-tree {
+  --tree-sign: 3ch;
+  --tree-gap: 1ch;
+  --tree-pad: 4px;
+  --tree-row: var(--control-height);
+  /* The connecting lines: between the hairlines and the grey text, so they read as drawing, not as words. */
+  --tree-line: color-mix(in srgb, var(--muted) 45%, var(--bg));
+  padding-top: var(--space-2);
+}
+
+.nav-tree__list,
+.nav-tree__branch {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-tree__branch[hidden] {
+  display: none;
+}
+
+/* "Nothing in the menu matches …" */
+.nav-tree__status {
+  margin: 0;
+}
+
+.nav-tree__status:not(.visually-hidden) {
+  padding: var(--space-2) 0;
+  overflow-wrap: anywhere;
+}
+
+/* Fingers need taller rows. */
+@media (width < 1100px) {
+  .nav-tree {
+    --tree-row: var(--touch-height);
+  }
+}

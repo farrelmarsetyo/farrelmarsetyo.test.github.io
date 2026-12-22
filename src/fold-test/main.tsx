@@ -16,6 +16,8 @@ import { FoldControls } from '../parts/FoldControls/FoldControls';
 import { FoldReadout } from '../parts/FoldReadout/FoldReadout';
 import { ProteinStage, configureProteinStage, peekProteinStage } from '../parts/ProteinStage/ProteinStage';
 import { proteinCommands, proteinStore } from '../state/proteinStore';
+// The spacing steps and the focus ring the parts expect (the site loads this through the Shell).
+import '../parts/shared/base.css';
 import './fold-test.css';
 
 // Words that exist only on this developer page (Fold mode's own words are in foldWording.ts).

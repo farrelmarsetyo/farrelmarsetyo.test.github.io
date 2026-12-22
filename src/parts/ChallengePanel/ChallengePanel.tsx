@@ -4,11 +4,11 @@
 // many pairs are locked. What to do is said until the first pair locks. After
 // a win it shows the time and offers another go.
 // Safe to change: the look in ChallengePanel.css. The wording is in
-// src/protein/foldWording.ts. The rules of the game (what counts as a win, how
+// my-site/wording.yml (challenge). The rules of the game (what counts as a win, how
 // hard it is) are not here: they are in src/protein/director.
 import { useEffect, useRef } from 'react';
 import type { JSX } from 'react';
-import { fillWording, foldWording, formatElapsed } from '../../protein/foldWording';
+import { fillWording, foldWording, formatElapsed } from '../../content/foldWording';
 import { CHALLENGE_WIN_Q, proteinCommands } from '../../state/proteinStore';
 import { useProteinStore } from '../../state/useProteinStore';
 import './ChallengePanel.css';

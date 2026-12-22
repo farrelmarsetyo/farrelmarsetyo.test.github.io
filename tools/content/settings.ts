@@ -4,7 +4,7 @@
 // has a value the site cannot use falls back to its default with a warning
 // that says what was found, what is allowed and what is used instead.
 
-import { SECTION_IDS } from '../../src/content/types';
+import { SECTION_IDS } from '../../src/content/types.ts';
 import type {
   FontId,
   MenuSide,
@@ -12,7 +12,7 @@ import type {
   SectionId,
   SiteLink,
   ThemeChoice,
-} from '../../src/content/types';
+} from '../../src/content/types.ts';
 import {
   COLOUR_NAMES,
   DEFAULT_SETTINGS,
@@ -21,14 +21,14 @@ import {
   SETTING_CHOICES,
   SETTING_NAMES,
   SETTING_RANGES,
-} from './defaults';
-import type { SettingName } from './defaults';
-import type { Message } from './messages';
-import { MessageList } from './messages';
-import { andList, closest, didYouMean, hasTodo } from './text';
-import { LINK_HELP, contrast, toColour, toLink, toWholeNumber, toYesNo } from './values';
-import { readYaml } from './yamlRead';
-import type { YEntry, YValue } from './yamlRead';
+} from './defaults.ts';
+import type { SettingName } from './defaults.ts';
+import type { Message } from './messages.ts';
+import { MessageList } from './messages.ts';
+import { andList, closest, didYouMean, hasTodo } from './text.ts';
+import { LINK_HELP, contrast, linkTrouble, toColour, toLink, toWholeNumber, toYesNo } from './values.ts';
+import { hashHelp, readYaml, trailingNoteHelp, trailingNotes } from './yamlRead.ts';
+import type { YEntry, YValue } from './yamlRead.ts';
 
 export const SETTINGS_FILE = 'settings.yml';
 
@@ -44,6 +44,8 @@ export interface ReadSettings {
   name: string;
   tagline: string;
   bio: string;
+  /** The line of "bio:" in the file, when it is there. */
+  bioLine?: number;
   affiliation: string;
   photo: { name: string; line: number } | null;
   siteAddress: string | null;
@@ -72,6 +74,8 @@ export interface SettingsContext {
   base: string;
   /** Whether a file exists in my-site/files. */
   fileExists: (name: string) => boolean;
+  /** The names of the files in my-site/files, for "did you mean". */
+  fileNames?: readonly string[];
 }
 
 function defaultMenu(): ReadMenuEntry[] {
@@ -134,6 +138,10 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
     result.readable = false;
     return result;
   }
+
+  // "menu-width: 320 # a bit wider": the note is part of the value. Said first, so the
+  // message about the value itself (not a number, not an allowed word) makes sense.
+  for (const found of trailingNotes(parsed.root)) msgs.warning(trailingNoteHelp(found), found.line);
 
   const sourceLines = source.split(/\r?\n/);
   const entries = new Map<SettingName, YEntry>();
@@ -205,6 +213,10 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
       msgs.todo(name, `"${name}" still says TODO, so it is left off the site.`, entry.line);
       return fallback;
     }
+    if (entry.value.value === '' && entry.value.lostToHash !== undefined) {
+      msgs.warning(`${hashHelp(name, entry.value.lostToHash)}  ${name === 'name' ? `The site shows "${fallback}" for now.` : 'Leaving it off for now.'}`, entry.line);
+      return fallback;
+    }
     if (entry.value.value === '' && name === 'name') {
       msgs.warning(`"name" is empty, so the site shows "${fallback}". Write your name after the colon.`, entry.line);
       return fallback;
@@ -215,6 +227,7 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
   result.name = text('name');
   result.tagline = text('tagline');
   result.bio = text('bio');
+  result.bioLine = entries.get('bio')?.line;
   result.affiliation = text('affiliation');
 
   // ---- photo --------------------------------------------------------------
@@ -245,7 +258,7 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
     } else if (hasTodo(address.value.value)) {
       msgs.todo(
         'site-address',
-        '"site-address" still says TODO. The site works without it, but sharing previews and search engines need it.',
+        '"site-address" still says TODO. Nothing on the site uses it yet, so this can wait until the site has its address.',
         address.line,
       );
     } else if (address.value.value !== '') {
@@ -303,10 +316,7 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
         }
         const link = toLink(entry.key, value, ctx.base, ctx.fileExists);
         if (!link) {
-          msgs.warning(
-            `the link "${entry.key}" has the address "${value}", which I can't turn into a link, so it is not shown. ${LINK_HELP}`,
-            entry.line,
-          );
+          msgs.warning(linkTrouble(entry.key, value, ctx.fileNames), entry.line);
           continue;
         }
         result.links.push(link);
@@ -538,6 +548,9 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
     );
   } else {
     const read: ReadMenuEntry[] = [];
+    // A block that lost its dash runs into the block above it: the same name is
+    // then there twice. Take the two apart again and say which line needs the dash.
+    const blocks: { line: number; entries: YEntry[] }[] = [];
     for (const block of menu.value.items) {
       if (block.kind !== 'map') {
         msgs.warning(
@@ -546,6 +559,28 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
         );
         continue;
       }
+      let current: { line: number; entries: YEntry[] } = { line: block.line, entries: [] };
+      blocks.push(current);
+      for (const e of block.entries) {
+        const repeated = (MENU_ENTRY_NAMES as readonly string[]).includes(e.key) && current.entries.some((earlier) => earlier.key === e.key);
+        if (repeated && e.key === 'section') {
+          const typed = (sourceLines[e.line - 1] ?? '').trim();
+          msgs.warning(
+            `this block of the menu has a second "section" line, so two blocks have run together. A new block has to start with a dash: write this line as  - ${typed}  (two spaces, a dash, a space). I'm reading it as the start of a new block for now.`,
+            e.line,
+          );
+          current = { line: e.line, entries: [] };
+          blocks.push(current);
+        } else if (repeated) {
+          msgs.warning(
+            `this block of the menu has two "${e.key}" lines. I'm using this one; delete the other. (If a new block was meant to start here, its first line has to be  - section: ...  with a dash.)`,
+            e.line,
+          );
+        }
+        current.entries.push(e);
+      }
+    }
+    for (const block of blocks) {
       let section: YEntry | undefined;
       let name: YEntry | undefined;
       let showEntry: YEntry | undefined;

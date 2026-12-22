@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProteinState } from '../../state/proteinStore';
-import { foldWording } from '../foldWording';
+import { foldWording } from '../../content/foldWording';
 import { DIRECTOR } from './FoldDirector';
 import type { FoldDirectorOptions } from './FoldDirector';
 import { createRig } from './testRig';

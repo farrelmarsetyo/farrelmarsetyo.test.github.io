@@ -4,13 +4,13 @@
 // (When a protein cannot be loaded, the sentence that says so is shown by
 // ProteinStage in the middle of the area; here it is one word, "Not running".)
 // Safe to change: sizes and spacing in FoldReadout.css. The words are in
-// src/protein/foldWording.ts.
+// my-site/wording.yml (readout, phase).
 // Do not: make the numbers a live region. A screen reader would read them out
 // several times a second. It hears one short sentence when the chain starts
 // doing something else ("Folded. 94% folded.").
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { fillWording, foldWording } from '../../protein/foldWording';
+import { fillWording, foldWording } from '../../content/foldWording';
 import { proteinStore, qHistoryAt } from '../../state/proteinStore';
 import type { ProteinPhase } from '../../state/proteinStore';
 import { useProteinStore } from '../../state/useProteinStore';

@@ -9,7 +9,7 @@ describe('ProteinPicker on the server', () => {
     const html = renderToString(createElement(ProteinPicker));
     expect(html).toMatch(/<button[^>]*aria-haspopup="listbox"/);
     expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('aria-label="Protein: Villin headpiece (1YRF, 35 residues)"');
+    expect(html).toContain('aria-label="Villin headpiece 1YRF, 35 residues. Choose a protein"');
     expect(html).toContain('>Villin headpiece<');
     expect(html).toContain('>1YRF<');
     // Closed: no list in the page.
@@ -23,6 +23,6 @@ describe('ProteinPicker on the server', () => {
     expect(html).toContain('protein-picker--down');
     expect(html).toContain('>1YRF<');
     expect(html).not.toContain('>Villin headpiece<');
-    expect(html).toContain('aria-label="Protein: Villin headpiece (1YRF, 35 residues)"');
+    expect(html).toContain('aria-label="Villin headpiece 1YRF, 35 residues. Choose a protein"');
   });
 });

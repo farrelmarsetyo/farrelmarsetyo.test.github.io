@@ -1,0 +1,187 @@
+/* Toolbar: the row of small buttons above the menu.
+   It stays at the top of the menu column while the menu scrolls under it.
+   --menu-inset and --menu-inset-end are the column's side paddings (LeftColumn.css). */
+
+.toolbar {
+  position: sticky;
+  /* -1px: its own top line slides under the line of the name above it. */
+  top: -1px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: calc(var(--control-height) + 2 * var(--space-1));
+  /* The background reaches both edges of the column, so rows passing under it are covered. */
+  margin: 0 calc(-1 * var(--menu-inset-end, var(--space-4))) 0 calc(-1 * var(--menu-inset, var(--space-4)));
+  padding: var(--space-1) var(--menu-inset-end, var(--space-4)) var(--space-1) var(--menu-inset, var(--space-4));
+  background: var(--bg);
+  font-size: var(--text-small);
+}
+
+/* A thin line above and below, as wide as the text. */
+.toolbar::before,
+.toolbar::after {
+  content: '';
+  position: absolute;
+  right: var(--menu-inset-end, var(--space-4));
+  left: var(--menu-inset, var(--space-4));
+  border-top: 1px solid var(--line);
+  pointer-events: none;
+}
+
+.toolbar::before {
+  top: 0;
+}
+
+.toolbar::after {
+  bottom: 0;
+}
+
+.toolbar__tools {
+  display: flex;
+  flex: none;
+  /* The buttons have 8px of padding: pull the row left so the first sign lines up with the text. */
+  margin-left: calc(-1 * var(--space-2));
+}
+
+.toolbar__button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--control-height);
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The focus ring is drawn inside the button: the buttons touch each other. */
+.toolbar__button:focus-visible {
+  outline-offset: -2px;
+}
+
+.toolbar__button .ui-glyph {
+  color: inherit;
+}
+
+.toolbar__button:hover {
+  color: var(--accent);
+}
+
+/* Nothing to do right now (everything is already open, or already closed). */
+.toolbar__button[aria-disabled='true'] {
+  color: color-mix(in srgb, var(--muted) 45%, var(--bg));
+  cursor: default;
+}
+
+/* The search button: the word, and the keys that open the window as a small key-cap. */
+/* Its key-cap ends where the numbers of the menu end; the button reaches 4px further, for the focus ring. */
+.toolbar__search {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0 calc(-1 * var(--space-1)) 0 auto;
+  padding-right: var(--space-1);
+}
+
+.toolbar__keys {
+  display: inline-flex;
+  align-items: center;
+  height: calc(var(--control-height) - var(--space-2));
+  padding: 0 var(--space-1);
+  border: 1px solid color-mix(in srgb, var(--muted) 45%, var(--bg));
+  font: inherit;
+}
+
+.toolbar__search:hover .toolbar__keys {
+  border-color: var(--accent);
+}
+
+/* The name of a button, shown under the row while the pointer or the keyboard is on it. */
+.toolbar__tip {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: var(--menu-inset, var(--space-4));
+  z-index: 3;
+  max-width: calc(100% - var(--menu-inset, var(--space-4)) - var(--menu-inset-end, var(--space-4)));
+  padding: var(--space-1) var(--space-2);
+  background: var(--text);
+  color: var(--bg);
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.toolbar__tip--right {
+  right: var(--menu-inset-end, var(--space-4));
+  left: auto;
+}
+
+.toolbar__button:focus-visible .toolbar__tip {
+  visibility: visible;
+}
+
+/* With a pointer: after a short rest, so that it does not flicker while moving across the row. */
+@media (hover: hover) {
+  .toolbar:not(:has(:focus-visible)) .toolbar__button:hover .toolbar__tip {
+    visibility: visible;
+    transition: visibility 0s linear 0.6s;
+  }
+}
+
+/* Put away with Escape (Toolbar.tsx), until the pointer or the keyboard moves on. */
+.toolbar[data-tips='away'] .toolbar__tip {
+  display: none;
+}
+
+/* A narrow menu column: the key-cap alone. */
+@container (width < 270px) {
+  .toolbar__search-word {
+    display: none;
+  }
+}
+
+/* Narrow screens: there are no side columns to hide, no keyboard to press
+   Ctrl+K on, and fingers need bigger targets. */
+@media (width < 1100px) {
+  .toolbar__wide-only,
+  .toolbar__keys {
+    display: none;
+  }
+
+  .toolbar__search-word {
+    display: inline;
+  }
+
+  /* The signs keep their place at the left of each (wider) button, so the first one still lines up with the text. */
+  .toolbar__button {
+    justify-content: flex-start;
+    min-width: var(--touch-height);
+    height: var(--touch-height);
+  }
+
+  .toolbar__search {
+    margin-right: calc(-1 * var(--space-2));
+    padding-right: var(--space-2);
+  }
+
+  /* As high as the filter box that takes the buttons' place, so the menu does not move when it opens. */
+  .toolbar {
+    min-height: calc(var(--touch-height) + 2px + 2 * var(--space-1));
+  }
+}
+
+/* A very narrow menu column with large text: the search button goes to a row of its own rather than being cut. */
+.toolbar {
+  flex-wrap: wrap;
+}

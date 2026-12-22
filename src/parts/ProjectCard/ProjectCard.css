@@ -1,0 +1,47 @@
+/* ProjectCard: a compact card in a list. A 48px square and two lines of text
+   of 24px each stand side by side; a thin line separates one card from the
+   next (drawn by the list, see ContentBrowser.css).
+   Safe to change: gaps and how many lines a long title may take. */
+
+.project-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-3) 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.project-card__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* A long title takes up to three lines, then ends in "…". */
+.project-card__title {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: var(--leading);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.project-card__meta {
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading);
+}
+
+/* Pointer on the card: the title takes the accent colour, the picture's frame darkens. */
+.project-card:hover .project-card__title {
+  color: var(--accent);
+}
+
+.project-card:hover .item-image {
+  border-color: var(--muted);
+}

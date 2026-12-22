@@ -42,14 +42,13 @@
   position: absolute;
   top: 0;
   left: 0;
-  margin: -2.1em 0 0 0.8em;
-  padding: 0.1em 0.45em;
+  margin: -28px 0 0 var(--space-3);
+  padding: 0 var(--space-1);
   border: 1px solid var(--line);
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font, inherit);
-  font-size: 0.8rem;
-  line-height: 1.5;
+  font-size: var(--text-small);
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   /* Never in the way of the pointer or a finger. */
@@ -65,7 +64,7 @@
 /* Near the right edge the label sits to the left of its residue instead. */
 .protein-stage__label--left {
   margin-left: 0;
-  translate: calc(-100% - 0.8em) 0;
+  translate: calc(-100% - var(--space-3)) 0;
 }
 
 /* Read by screen readers, not shown. */
@@ -85,7 +84,7 @@
   display: grid;
   place-items: center;
   margin: 0;
-  padding: 1rem;
+  padding: var(--space-4);
   color: var(--muted);
   text-align: center;
   pointer-events: none;
@@ -100,15 +99,16 @@
 .protein-stage__message--below {
   inset: auto 0 0;
   display: block;
-  padding: 1.25rem 1rem;
+  padding: var(--space-5) var(--space-4);
 }
 
 .protein-stage__play {
   position: absolute;
   left: 50%;
-  bottom: 1.25rem;
+  bottom: var(--space-5);
   transform: translateX(-50%);
-  padding: 0.45em 0.9em;
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
   border: 1px solid var(--text);
   background: var(--bg);
   color: var(--text);
@@ -121,7 +121,3 @@
   color: var(--accent);
 }
 
-.protein-stage__play:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}

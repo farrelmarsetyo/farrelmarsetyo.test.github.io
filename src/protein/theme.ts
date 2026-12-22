@@ -6,17 +6,32 @@
  * Any CSS colour syntax works (hex, rgb(), hsl(), oklch(), named colours): the
  * value is painted on a 1×1 canvas and read back as sRGB.
  */
+import { settings } from '../content';
 import type { Rgb, StageTheme } from './contracts';
 
 const VARIABLES = { bg: '--bg', text: '--text', muted: '--muted', line: '--line', accent: '--accent' } as const;
 
-/** Used only if a variable is missing or unreadable, so the view is never invisible. */
+/** "#rrggbb" (how the content loader hands colours on) as three numbers from 0 to 1. */
+function fromHex(hex: string): Rgb {
+  const channel = (at: number): number => {
+    const value = parseInt(hex.slice(at, at + 2), 16) / 255;
+    // Not a colour after all: a middle grey shows on any background.
+    return Number.isFinite(value) ? value : 0.5;
+  };
+  return [channel(1), channel(3), channel(5)];
+}
+
+/**
+ * Used only if a variable is missing or unreadable, so the view is never
+ * invisible: the light colours of my-site/settings.yml (colours-light).
+ */
+const light = settings.colours.light;
 const FALLBACK: StageTheme = {
-  bg: [1, 1, 1],
-  text: [0.09, 0.09, 0.11],
-  muted: [0.42, 0.44, 0.48],
-  line: [0.89, 0.9, 0.91],
-  accent: [0.04, 0.43, 0.41],
+  bg: fromHex(light.background),
+  text: fromHex(light.text),
+  muted: fromHex(light.muted),
+  line: fromHex(light.line),
+  accent: fromHex(light.accent),
 };
 
 let probe: CanvasRenderingContext2D | null = null;
@@ -32,6 +47,7 @@ function parseColour(value: string, fallback: Rgb): Rgb {
   }
   if (!probe) return fallback;
   // An invalid value leaves fillStyle unchanged: detect that with two different starting values.
+  // (The two values are never shown; they only have to differ.)
   probe.fillStyle = '#000000';
   probe.fillStyle = text;
   const first = probe.fillStyle;

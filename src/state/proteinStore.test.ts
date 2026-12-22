@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_PROTEIN_ID,
   Q_HISTORY_CAPACITY,
   clearQHistory,
+  configureProteinDefaults,
   hasStage,
   loadBestTimes,
   proteinCommands,
@@ -194,5 +195,86 @@ describe('best challenge times', () => {
     storage.failWrites = true;
     expect(recordChallengeTime('1UBQ', 5000, storage)).toBe(true);
     expect(proteinStore.getState().challenge.best['1UBQ']).toBe(5000);
+  });
+});
+
+describe('starting values from settings.yml', () => {
+  /** Makes sure no stage is registered (an earlier test may have left one). */
+  const withoutStage = (): void => {
+    registerStage(new Proxy({} as ProteinCommands, { get: () => () => undefined }))();
+  };
+  beforeEach(withoutStage);
+  afterEach(() => {
+    withoutStage();
+    configureProteinDefaults({ proteinId: DEFAULT_PROTEIN_ID, heat: 15, challengeOffered: true });
+  });
+
+  it('sets the protein, the heat and whether the challenge is offered, for server and browser alike', () => {
+    configureProteinDefaults({ proteinId: '1ubq', heat: 40, challengeOffered: false });
+    for (const state of [proteinStore.getState(), proteinStore.getServerState()]) {
+      expect(state.proteinId).toBe('1UBQ');
+      expect(state.heat).toBe(40);
+      expect(state.challengeOffered).toBe(false);
+    }
+    // A reset (tests, hot reload) goes back to these, not to the built-in ones.
+    proteinStore.setState({ proteinId: '1L2Y', heat: 90 });
+    proteinStore.reset();
+    expect(proteinStore.getState().proteinId).toBe('1UBQ');
+    expect(proteinStore.getState().heat).toBe(40);
+  });
+
+  it('ignores values it cannot use', () => {
+    configureProteinDefaults({ proteinId: '9ZZZ', heat: Number.NaN });
+    expect(proteinStore.getState().proteinId).toBe(DEFAULT_PROTEIN_ID);
+    expect(proteinStore.getState().heat).toBe(15);
+    configureProteinDefaults({ heat: 500 });
+    expect(proteinStore.getState().heat).toBe(100);
+  });
+
+  it('does not start the challenge when it is not offered', () => {
+    const calls: string[] = [];
+    const stage = new Proxy({} as ProteinCommands, {
+      get: (_target, name) => () => {
+        calls.push(String(name));
+      },
+    });
+    const unregister = registerStage(stage);
+    configureProteinDefaults({ challengeOffered: false });
+    proteinCommands.startChallenge();
+    expect(calls).toEqual([]);
+    configureProteinDefaults({ challengeOffered: true });
+    proteinCommands.startChallenge();
+    expect(calls).toEqual(['startChallenge']);
+    unregister();
+  });
+
+  it('leaves the running protein alone once the stage exists', () => {
+    const stage = new Proxy({} as ProteinCommands, { get: () => () => undefined });
+    const unregister = registerStage(stage);
+    proteinStore.setState({ proteinId: '1PGB', heat: 70 });
+    configureProteinDefaults({ proteinId: '1UBQ', heat: 5 });
+    expect(proteinStore.getState().proteinId).toBe('1PGB');
+    expect(proteinStore.getState().heat).toBe(70);
+    unregister();
+  });
+});
+
+describe('the names of the proteins on screen', () => {
+  afterEach(() => {
+    configureProteinDefaults({ proteinId: DEFAULT_PROTEIN_ID, heat: 15, challengeOffered: true, names: {} });
+    proteinStore.reset();
+  });
+
+  it('are the ones the site passes in (my-site/wording.yml); an unnamed protein keeps its own', () => {
+    const before = proteinStore.getState().proteins;
+    configureProteinDefaults({ names: { '1UBQ': 'Ubiquitin, renamed', '1YRF': '   ' } });
+    const now = proteinStore.getState().proteins;
+    expect(now.find((p) => p.id === '1UBQ')?.name).toBe('Ubiquitin, renamed');
+    expect(now.find((p) => p.id === '1YRF')?.name).toBe(before.find((p) => p.id === '1YRF')?.name);
+    expect(now.map((p) => p.id)).toEqual(before.map((p) => p.id));
+    // The same on the server and after a reset: the first client render equals the server's.
+    expect(proteinStore.getServerState().proteins.find((p) => p.id === '1UBQ')?.name).toBe('Ubiquitin, renamed');
+    proteinStore.reset();
+    expect(proteinStore.getState().proteins.find((p) => p.id === '1UBQ')?.name).toBe('Ubiquitin, renamed');
   });
 });

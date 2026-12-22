@@ -7,7 +7,7 @@
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { SECTION_IDS, SECTION_OF_TYPE } from '../../src/content/types';
+import { SECTION_IDS, SECTION_OF_TYPE } from '../../src/content/types.ts';
 import type {
   AboutPage,
   MenuSection,
@@ -16,25 +16,34 @@ import type {
   SiteImage,
   SiteItem,
   SitePage,
-} from '../../src/content/types';
-import type { Wording } from './defaults';
-import { ImageStore } from './images';
-import type { Asset } from './images';
-import { PAGE_FIELDS, knownEntries, readDetails, readItem, splitFile, textField } from './items';
-import type { DraftItem } from './items';
-import { imagesIn, renderInline, renderMarkdown } from './markdown';
-import type { Message } from './messages';
-import { MessageList } from './messages';
-import { SETTINGS_FILE, readSettings } from './settings';
-import { closest } from './text';
-import { WORDING_FILE, readWording } from './wording';
-import type { YEntry } from './yamlRead';
+} from '../../src/content/types.ts';
+import type { Wording } from './defaults.ts';
+import { ImageStore } from './images.ts';
+import type { Asset } from './images.ts';
+import { PAGE_FIELDS, knownEntries, readDetails, readItem, splitFile, textField } from './items.ts';
+import type { DraftItem } from './items.ts';
+import { imagesIn, renderInlineText, renderMarkdown } from './markdown.ts';
+import type { Message } from './messages.ts';
+import { MessageList } from './messages.ts';
+import { SETTINGS_FILE, readSettings } from './settings.ts';
+import { closest } from './text.ts';
+import { WORDING_FILE, readWording } from './wording.ts';
+import type { YEntry } from './yamlRead.ts';
 
-export type { Asset } from './images';
-export type { Message, MessageLevel } from './messages';
+export type { Asset } from './images.ts';
+export type { Message, MessageLevel } from './messages.ts';
 
 /** The folders that hold one file per item. */
 export const CONTENT_FOLDERS = ['projects', 'publications', 'talks-and-awards'] as const;
+
+/** The three pages, by file name in my-site/pages (without .md). */
+const PAGE_NAMES = ['about', 'contact', 'about-this-simulation'] as const;
+
+/** Every folder of my-site/ that is read. Folders that start with _ or . are left alone (_templates). */
+const KNOWN_FOLDERS: readonly string[] = [...CONTENT_FOLDERS, 'pages', 'images', 'files'];
+
+/** Files at the top of my-site/ that belong there. */
+const KNOWN_TOP_FILES: readonly string[] = [SETTINGS_FILE, WORDING_FILE, 'START-HERE.md', 'README.md'];
 
 export interface LoadOptions {
   /** The address the site is served under: "/" or "/repository-name/". */
@@ -62,6 +71,14 @@ function listFiles(dir: string): string[] {
     .sort((a, b) => a.localeCompare(b, 'en'));
 }
 
+function listFolders(dir: string): string[] {
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith('.') && !e.name.startsWith('_'))
+    .map((e) => e.name)
+    .sort((a, b) => a.localeCompare(b, 'en'));
+}
+
 function sectionPath(id: SectionId): string {
   return id === 'home' ? '/' : `/${id}`;
 }
@@ -76,7 +93,13 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
   const fileExists = (name: string) => fileNames.includes(name);
 
   const wording: Wording = readWording(read(join(dir, WORDING_FILE)), messages);
-  const settings = readSettings(read(join(dir, SETTINGS_FILE)), { messages, base, fileExists });
+  const settings = readSettings(read(join(dir, SETTINGS_FILE)), { messages, base, fileExists, fileNames });
+  /** How a link to another website is marked inside running text. */
+  const external = { sign: wording.signs.external, spoken: wording.accessibility.externalLink };
+  /** Links to other pages of this site found in the texts: checked once the pages are known. */
+  const siteLinks: { file: string; line?: number; href: string }[] = [];
+  /** Links that are not a complete address ("igem-2025", "../about/"): explained once the pages are known. */
+  const relativeLinks: { file: string; line?: number; href: string }[] = [];
   const images = new ImageStore(join(dir, 'images'), cacheDir, base);
   const assets: Asset[] = fileNames.map((name) => ({
     from: join(dir, 'files', name),
@@ -107,7 +130,16 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
         }),
       );
     }
-    const rendered = renderMarkdown(body, { firstLine, headingIds, base, images: found, fileExists });
+    const rendered = renderMarkdown(body, { firstLine, headingIds, base, images: found, fileExists, external });
+    for (const link of rendered.siteLinks) siteLinks.push({ file: msgs.file, line: link.line, href: link.href });
+    for (const link of rendered.relativeLinks) relativeLinks.push({ file: msgs.file, line: link.line, href: link.href });
+    for (const anchor of rendered.missingAnchors) {
+      const guess = closest(anchor.hash, anchor.known);
+      msgs.warning(
+        `the text links to "#${anchor.hash}", but this text has no heading that gives "#${anchor.hash}", so the link does nothing.${guess ? ` Did you mean "#${guess}"?` : ''} The part after # is the heading in small letters with hyphens for spaces${anchor.known.length > 0 ? ` (now: ${anchor.known.map((a) => `#${a}`).join(', ')})` : ''}. To link to a heading of the About page from elsewhere, write /about/#heading.`,
+        anchor.line,
+      );
+    }
     for (const dropped of rendered.dropped) {
       msgs.todo(
         'text',
@@ -175,11 +207,49 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
       slugOwner.set(slug, file);
 
       const source = readFileSync(join(dir, folder, name), 'utf8');
-      const result = readItem(file, slug, source, msgs, { wording, base, fileExists });
+      const result = readItem(file, slug, source, msgs, { wording, base, fileExists, fileNames });
       if (result.state === 'ready') drafts.push(result.item);
       else if (result.state === 'hidden') hiddenFiles.add(file);
       else brokenFiles.add(file);
     }
+  }
+
+  // Things put where the site does not look: say so instead of ignoring them in silence.
+  for (const folder of CONTENT_FOLDERS) {
+    for (const inner of listFolders(join(dir, folder))) {
+      new MessageList(messages, `${folder}/${inner}/`).warning(
+        `this is a folder inside ${folder}, and I only read the files directly in ${folder}. Nothing in it is on the site. Move its .md files up into ${folder}.`,
+      );
+    }
+  }
+  for (const folder of listFolders(dir)) {
+    if (KNOWN_FOLDERS.includes(folder)) continue;
+    const guess = closest(folder, KNOWN_FOLDERS);
+    new MessageList(messages, `${folder}/`).warning(
+      `I don't read a folder called "${folder}", so nothing in it is on the site.${guess ? ` Did you mean "${guess}"?` : ''} The folders I read are ${KNOWN_FOLDERS.join(', ')}.`,
+    );
+  }
+  for (const name of listFiles(dir)) {
+    if (KNOWN_TOP_FILES.includes(name)) continue;
+    const msgs = new MessageList(messages, name);
+    if (/\.md$/i.test(name)) {
+      msgs.warning(
+        `this file is not in a folder, so it is not on the site. Move it into ${CONTENT_FOLDERS.join(', ')} (for an item) or pages (for a page).`,
+      );
+    } else if (/\.ya?ml$/i.test(name)) {
+      const guess = closest(name.replace(/\.ya?ml$/i, '.yml'), [SETTINGS_FILE, WORDING_FILE]);
+      msgs.warning(
+        `I only read ${SETTINGS_FILE} and ${WORDING_FILE} here, so this file is ignored.${guess ? ` If it is meant to be ${guess}, rename it to exactly that.` : ''}`,
+      );
+    }
+  }
+  for (const name of listFiles(join(dir, 'pages'))) {
+    const stem = name.replace(/\.md$/i, '');
+    if (/\.md$/i.test(name) && (PAGE_NAMES as readonly string[]).includes(stem)) continue;
+    const guess = closest(stem, PAGE_NAMES);
+    new MessageList(messages, `pages/${name}`).warning(
+      `the pages folder holds exactly three pages (${PAGE_NAMES.map((n) => `${n}.md`).join(', ')}), so this file is not on the site.${guess ? ` Did you mean "${guess}.md"?` : ''} A project, publication, talk or award goes into its own folder instead.`,
+    );
   }
 
   const items: SiteItem[] = [];
@@ -195,7 +265,8 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
           line: draft.image.line,
         })
       : null;
-    const rendered = await renderBody(draft.body, draft.bodyFirstLine, msgs, false);
+    // Headings get an id here too, so a link can point at one (/igem/igem-2025/#results).
+    const rendered = await renderBody(draft.body, draft.bodyFirstLine, msgs, true);
     const section = SECTION_OF_TYPE[draft.type];
     items.push({
       slug: draft.slug,
@@ -284,6 +355,8 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
         alt: settings.name,
         placeholderAlt,
         what: `your photo is set to "${settings.photo.name}"`,
+        // The menu column leaves a missing photo out (no grey square next to the tagline).
+        meanwhile: 'No photo is shown for now.',
         msgs: settingsMsgs,
         line: settings.photo.line,
       })
@@ -293,55 +366,15 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
   const cvName = cvFiles.find((n) => /\.pdf$/i.test(n)) ?? cvFiles[0];
   const cv = cvName ? { url: `${base}files/${encodeURI(cvName)}`, fileName: cvName } : null;
   if (!cv) {
+    // A CV that was uploaded under another name is the likely reason: point at it.
+    const likely = fileNames.find((n) => /\.pdf$/i.test(n) && /(^|[^a-z])(cv|resume|curriculum)/i.test(n));
     new MessageList(messages, 'files/').todo(
       'cv',
-      'there is no CV yet, so the "Download CV" button is hidden. Upload a file called cv.pdf to the files folder.',
+      likely
+        ? `there is no CV yet, so the "Download CV" button is hidden. I found files/${likely}: if that is your CV, rename it to cv.pdf (exactly, in small letters).`
+        : 'there is no CV yet, so the "Download CV" button is hidden. Upload a file called cv.pdf to the files folder.',
     );
   }
-
-  // ---- featured ------------------------------------------------------------
-
-  let featured: string[] = [];
-  if (settings.featured.length > 0) {
-    for (const entry of settings.featured) {
-      const cleaned = entry.path.replace(/^(?:\.?\/)?(?:my-site\/)?/, '');
-      const withMd = /\.md$/i.test(cleaned) ? cleaned : `${cleaned}.md`;
-      const file =
-        allItemFiles.find((f) => f === withMd) ??
-        allItemFiles.find((f) => f.toLowerCase().endsWith(`/${withMd.toLowerCase()}`) && !withMd.includes('/'));
-      const item = file ? items.find((i) => i.file === file) : undefined;
-      if (item) {
-        if (!featured.includes(item.slug)) featured.push(item.slug);
-        continue;
-      }
-      if (file && hiddenFiles.has(file)) {
-        settingsMsgs.warning(
-          `"featured" lists ${file}, but that item is still hidden because its title or date says TODO. It will be featured as soon as those are filled in.`,
-          entry.line,
-        );
-      } else if (file) {
-        settingsMsgs.warning(
-          `"featured" lists ${file}, but that file has a mistake that has to be fixed first (see its own messages).`,
-          entry.line,
-        );
-      } else {
-        const guess = closest(withMd, allItemFiles);
-        settingsMsgs.warning(
-          `"featured" lists "${entry.path}", but there is no such file.${guess ? ` Did you mean "${guess}"?` : ''} Write the folder and the file name, like projects/igem-2025.md.`,
-          entry.line,
-        );
-      }
-    }
-    if (featured.length > settings.featuredCount) {
-      settingsMsgs.note(
-        `"featured" lists ${featured.length} items but "featured-count" is ${settings.featuredCount}, so only the first ${settings.featuredCount} ${settings.featuredCount === 1 ? 'is' : 'are'} shown as big cards.`,
-        settings.featuredLine,
-      );
-    }
-  } else {
-    featured = items.filter((i) => i.featured).map((i) => i.slug);
-  }
-  featured = featured.slice(0, settings.featuredCount);
 
   // ---- counts and menu -----------------------------------------------------
 
@@ -372,12 +405,157 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
     return { id: entry.id, name: entry.name, visible, path: sectionPath(entry.id), count: counts[entry.id] };
   });
 
+  // ---- featured ------------------------------------------------------------
+  // First the items listed in settings.yml, in that order; then every item
+  // that says "featured: yes" in its own file, newest first. An item whose
+  // menu section is not shown has no page, so it cannot be a card and does not
+  // take one of the places.
+
+  const shownSections = new Set<SectionId>(menu.filter((m) => m.visible).map((m) => m.id));
+  const sectionName = (id: SectionId) => settings.menu.find((m) => m.id === id)?.name ?? id;
+  let featured: string[] = [];
+  for (const entry of settings.featured) {
+    const cleaned = entry.path.replace(/^(?:\.?\/)?(?:my-site\/)?/, '');
+    const withMd = /\.md$/i.test(cleaned) ? cleaned : `${cleaned}.md`;
+    const file =
+      allItemFiles.find((f) => f === withMd) ??
+      allItemFiles.find((f) => f.toLowerCase().endsWith(`/${withMd.toLowerCase()}`) && !withMd.includes('/'));
+    const item = file ? items.find((i) => i.file === file) : undefined;
+    if (item && !shownSections.has(item.section)) {
+      settingsMsgs.warning(
+        `"featured" lists ${item.file}, but its menu section "${sectionName(item.section)}" is not shown, so the item has no page and can't be a featured card. Set that section to show: yes in the menu, or take this line out.`,
+        entry.line,
+      );
+      continue;
+    }
+    if (item) {
+      if (!featured.includes(item.slug)) featured.push(item.slug);
+      continue;
+    }
+    if (file && hiddenFiles.has(file)) {
+      settingsMsgs.warning(
+        `"featured" lists ${file}, but that item is still hidden because its title or date says TODO. It will be featured as soon as those are filled in.`,
+        entry.line,
+      );
+    } else if (file) {
+      settingsMsgs.warning(
+        `"featured" lists ${file}, but that file has a mistake that has to be fixed first (see its own messages).`,
+        entry.line,
+      );
+    } else {
+      const guess = closest(withMd, allItemFiles);
+      settingsMsgs.warning(
+        `"featured" lists "${entry.path}", but there is no such file.${guess ? ` Did you mean "${guess}"?` : ''} Write the folder and the file name, like projects/igem-2025.md.`,
+        entry.line,
+      );
+    }
+  }
+  if (featured.length > settings.featuredCount) {
+    settingsMsgs.note(
+      `"featured" lists ${featured.length} items but "featured-count" is ${settings.featuredCount}, so only the first ${settings.featuredCount} ${settings.featuredCount === 1 ? 'is' : 'are'} shown as big cards.`,
+      settings.featuredLine,
+    );
+  }
+  // items is sorted newest first already.
+  for (const item of items) {
+    if (!item.featured || featured.includes(item.slug)) continue;
+    const draft = drafts.find((d) => d.file === item.file);
+    const msgs = new MessageList(messages, item.file);
+    if (!shownSections.has(item.section)) {
+      msgs.note(
+        `this item says "featured: yes", but its menu section "${sectionName(item.section)}" is not shown, so it has no page and can't be a featured card.`,
+        draft?.featuredLine,
+      );
+      continue;
+    }
+    if (featured.length >= settings.featuredCount) {
+      msgs.note(
+        settings.featuredCount === 0
+          ? 'this item says "featured: yes", but "featured-count" in settings.yml is 0, so no big cards are shown.'
+          : `this item says "featured: yes", but the ${settings.featuredCount} ${settings.featuredCount === 1 ? 'place for a big card is' : 'places for big cards are'} already taken (the items listed under "featured" in settings.yml come first, then the newest). To show it, raise "featured-count" in settings.yml or put it in that list.`,
+        draft?.featuredLine,
+      );
+      continue;
+    }
+    featured.push(item.slug);
+  }
+  featured = featured.slice(0, settings.featuredCount);
+
+  // ---- links to other pages of the site ---------------------------------------
+  // "/about/" in a text has to be a page that exists; a typo would only show
+  // up as "page not found" for a visitor.
+
+  const bio = settings.bio === '' ? { html: '', siteLinks: [], relativeLinks: [] } : renderInlineText(settings.bio, base, external);
+  for (const href of bio.siteLinks) siteLinks.push({ file: SETTINGS_FILE, line: settings.bioLine, href });
+  for (const href of bio.relativeLinks) relativeLinks.push({ file: SETTINGS_FILE, line: settings.bioLine, href });
+  const knownPaths = new Map<string, string[]>();
+  knownPaths.set('/', []);
+  for (const section of menu) {
+    if (!section.visible || section.id === 'home') continue;
+    knownPaths.set(section.path, section.id === 'about' ? pages.about.headings.map((h) => h.id) : []);
+  }
+  for (const item of items) {
+    if (shownSections.has(item.section)) knownPaths.set(item.path, []);
+  }
+  for (const link of siteLinks) {
+    const [beforeHash, hash = ''] = link.href.split('#');
+    const typedPath = beforeHash.split('?')[0];
+    let path = typedPath.replace(/\/index\.html$/i, '/').replace(/\/+$/, '');
+    try {
+      path = decodeURIComponent(path);
+    } catch {
+      // Left as typed.
+    }
+    if (path === '') path = '/';
+    // /view/1UBQ/ opens the start page with the molecule viewer.
+    if (/^\/view\/[^/]+$/.test(path)) continue;
+    const msgs = new MessageList(messages, link.file);
+    const anchors = knownPaths.get(path);
+    if (anchors === undefined) {
+      const guess = closest(path, [...knownPaths.keys()]);
+      const hiddenItem = items.find((i) => i.path === path);
+      msgs.warning(
+        hiddenItem
+          ? `the text links to ${link.href}, but that item's menu section "${sectionName(hiddenItem.section)}" is not shown, so the link leads to "page not found".`
+          : `the text links to ${link.href}, but there is no such page on this site, so the link leads to "page not found".${guess ? ` Did you mean "${guess === '/' ? '/' : `${guess}/`}"?` : ''} The address of an item is its menu section and its file name, like /igem/igem-2025/.`,
+        link.line,
+      );
+    } else if (hash !== '' && path === '/about' && !anchors.includes(decodeURIComponent(hash))) {
+      const guess = closest(hash, anchors);
+      msgs.warning(
+        `the text links to ${link.href}, but the About page has no heading that gives "#${hash}".${guess ? ` Did you mean "#${guess}"?` : ''} The part after # is the heading in small letters with hyphens for spaces${anchors.length > 0 ? ` (now: ${anchors.map((a) => `#${a}`).join(', ')})` : ''}.`,
+        link.line,
+      );
+    }
+  }
+
+  // "igem-2025" or "../about/" in a text: the browser would look for it next to
+  // the page the visitor happens to be on, and find nothing.
+  for (const link of relativeLinks) {
+    let typed = link.href;
+    try {
+      typed = decodeURIComponent(typed);
+    } catch {
+      // Left as typed.
+    }
+    // What was probably meant: a page whose address ends in the same name, or a file of that name.
+    const name = typed.split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop()?.replace(/\.(md|markdown|html?)$/i, '') ?? '';
+    const paths = [...knownPaths.keys()].filter((path) => path !== '/');
+    const page = name === '' ? undefined : (paths.find((path) => path.split('/').pop() === name) ?? closest(`/${name}`, paths) ?? undefined);
+    const file = fileNames.find((fileName) => fileName === typed) ?? (page ? undefined : (closest(typed, fileNames) ?? undefined));
+    const guess = file ? ` Did you mean "files/${file}"?` : page ? ` Did you mean "${page}/"?` : '';
+    new MessageList(messages, link.file).warning(
+      `the text links to "${typed}", which is not a complete address, so the link would lead to "page not found".${guess} For a page of this site, write its address from the top, starting with / (like /igem/igem-2025/). For another website, write the full address starting with https://. For a file in the files folder, write files/name.pdf.`,
+      link.line,
+    );
+  }
+
   const site: SiteContent = {
     settings: {
       name: settings.name,
       tagline: settings.tagline,
       bio: settings.bio,
-      bioHtml: settings.bio === '' ? '' : renderInline(settings.bio),
+      bioHtml: bio.html,
       affiliation: settings.affiliation,
       photo,
       siteAddress: settings.siteAddress,

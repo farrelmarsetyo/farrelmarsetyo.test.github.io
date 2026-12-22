@@ -6,8 +6,8 @@
 // Ends with exit code 1 when there is a mistake that would stop the build.
 
 import { resolve } from 'node:path';
-import { loadSite } from './loadSite';
-import { countMessages, printReport } from './report';
+import { loadSite } from './loadSite.ts';
+import { countMessages, printReport } from './report.ts';
 
 const dir = resolve(process.argv[2] ?? 'my-site');
 

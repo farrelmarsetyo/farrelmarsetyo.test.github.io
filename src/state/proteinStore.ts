@@ -13,6 +13,7 @@
  *   command:  proteinCommands.unfold(), proteinCommands.chooseProtein('1UBQ'), ...
  */
 import { BUNDLED_MODELS } from '../simulation/data';
+import { STORAGE_KEYS, browserStorage } from './storage';
 
 export type ProteinMode = 'fold' | 'view';
 
@@ -111,6 +112,8 @@ export interface ProteinState {
   qHistoryVersion: number;
   hovered: HoveredResidue | null;
   challenge: ChallengeState;
+  /** Whether "Fold it yourself" is offered at all ("challenge" in settings.yml). */
+  challengeOffered: boolean;
   capability: StageCapability;
   reducedMotion: boolean;
   /** Citation data of the loaded protein, or null before it has loaded. */
@@ -142,7 +145,8 @@ export const DEFAULT_HEAT = 15;
 export const Q_HISTORY_CAPACITY = 256;
 /** "Fold it yourself" is won at this fraction of native contacts (the mark on the progress bar; the director's rule). */
 export const CHALLENGE_WIN_Q = 0.9;
-const BEST_TIMES_KEY = 'protein.challenge.best.v1';
+/** Where the best "Fold it yourself" times are kept in the visitor's browser (storage.ts lists everything the site keeps). */
+const BEST_TIMES_KEY = STORAGE_KEYS.challengeBest;
 
 type Listener = () => void;
 
@@ -150,12 +154,35 @@ function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
+/** What the site starts with. Changed once, before anything is shown, by configureProteinDefaults(). */
+const defaults: { proteinId: string; heat: number; challengeOffered: boolean; proteins: readonly ProteinInfo[] } = {
+  proteinId: DEFAULT_PROTEIN_ID,
+  heat: DEFAULT_HEAT,
+  challengeOffered: true,
+  proteins: BUNDLED_MODELS,
+};
+
+export interface ProteinDefaults {
+  /** A bundled PDB id, e.g. "1UBQ". Anything else is ignored. */
+  proteinId?: string;
+  /** Heat slider position, 0..100. */
+  heat?: number;
+  /** false removes "Fold it yourself" from the site. */
+  challengeOffered?: boolean;
+  /**
+   * What the proteins are called on screen, by PDB id ({ '1UBQ': 'Ubiquitin' }).
+   * The site passes the names from my-site/wording.yml. A protein that is not
+   * named keeps the name from its structure file.
+   */
+  names?: Readonly<Record<string, string>>;
+}
+
 function initialState(): ProteinState {
   return {
     mode: 'fold',
-    proteinId: DEFAULT_PROTEIN_ID,
-    proteins: BUNDLED_MODELS,
-    heat: DEFAULT_HEAT,
+    proteinId: defaults.proteinId,
+    proteins: defaults.proteins,
+    heat: defaults.heat,
     paused: false,
     phase: 'loading',
     q: 0,
@@ -164,6 +191,7 @@ function initialState(): ProteinState {
     qHistoryVersion: 0,
     hovered: null,
     challenge: { active: false, elapsedMs: 0, won: false, score: 0, locked: 0, best: {} },
+    challengeOffered: defaults.challengeOffered,
     capability: 'pending',
     reducedMotion: false,
     source: null,
@@ -171,8 +199,8 @@ function initialState(): ProteinState {
   };
 }
 
-/** What the server (prerender) and the first client render see: never changes. */
-const serverState: ProteinState = initialState();
+/** What the server (prerender) and the first client render see: never changes once the site has started. */
+let serverState: ProteinState = initialState();
 let state: ProteinState = initialState();
 const listeners = new Set<Listener>();
 
@@ -217,6 +245,34 @@ export const proteinStore = {
     emit();
   },
 };
+
+/**
+ * Give the protein its starting values from my-site/settings.yml (default
+ * protein, default heat, whether the challenge is offered). The app calls
+ * this once when it is loaded, before anything is shown and before the 3D
+ * view exists, on the server and in the browser alike, so both start from the
+ * same state. A value that cannot be used is ignored.
+ */
+export function configureProteinDefaults(wanted: ProteinDefaults): void {
+  const id = wanted.proteinId?.trim().toUpperCase();
+  if (id !== undefined && BUNDLED_MODELS.some((p) => p.id === id)) defaults.proteinId = id;
+  if (wanted.heat !== undefined && Number.isFinite(wanted.heat)) defaults.heat = clamp(wanted.heat, 0, 100);
+  if (wanted.challengeOffered !== undefined) defaults.challengeOffered = wanted.challengeOffered;
+  const { names } = wanted;
+  if (names !== undefined) {
+    defaults.proteins = BUNDLED_MODELS.map((p) => {
+      const name = names[p.id]?.trim();
+      return name ? { ...p, name } : p;
+    });
+  }
+  serverState = initialState();
+  // The stage starts from what the store holds: only fields nobody has touched yet are replaced.
+  if (handler === null) {
+    proteinStore.setState({ proteinId: defaults.proteinId, heat: defaults.heat, challengeOffered: defaults.challengeOffered, proteins: defaults.proteins });
+  } else {
+    proteinStore.setState({ challengeOffered: defaults.challengeOffered, proteins: defaults.proteins });
+  }
+}
 
 // ---- Q history ------------------------------------------------------------------
 
@@ -296,6 +352,7 @@ export const proteinCommands: ProteinCommands = {
     else proteinStore.setState({ proteinId: key });
   },
   startChallenge() {
+    if (!state.challengeOffered) return;
     handler?.startChallenge();
   },
   stopChallenge() {
@@ -315,12 +372,7 @@ interface StorageLike {
 
 /** localStorage if it exists and may be used (not during prerendering, not when the browser blocks it). */
 export function safeStorage(): StorageLike | null {
-  try {
-    const s = (globalThis as { localStorage?: StorageLike }).localStorage;
-    return s && typeof s.getItem === 'function' && typeof s.setItem === 'function' ? s : null;
-  } catch {
-    return null;
-  }
+  return browserStorage();
 }
 
 /** Read the saved best times. Anything unreadable counts as "no best time yet". */

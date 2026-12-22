@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { foldWording } from '../../protein/foldWording';
+import { foldWording } from '../../content/foldWording';
 import { FoldReadout } from './FoldReadout';
 
 describe('FoldReadout on the server', () => {

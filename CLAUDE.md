@@ -73,14 +73,20 @@ src/
                 safe to change. Its styles sit next to it in a .css file and use
                 the shared CSS variables (--bg, --text, --muted, --line, --accent,
                 --menu-width, --content-width, --font, --text-size).
+                Signs such as [+] and <- are drawn by parts/shared/Glyph.tsx from
+                the `signs` group in wording.yml.
   content/      typed access to what tools/content generated from my-site/
+                (the Fold mode labels are read in content/foldWording.ts)
+  commands/     the list of things the Ctrl+K palette can do
   routing/      URL <-> what is shown. Every item has its own URL.
+                routing/viewMode.ts switches the "Show structure" button on.
   state/        small stores (theme, layout, protein)
   protein/      Three.js fold view. Lazy chunk. Only this and viewer/ import three.
   viewer/       Mol* viewer. Lazy chunk, loaded when View mode is first opened.
   simulation/   the physics. Has its own README: Farrel does not need to open it.
 tools/
   content/      reads my-site/, validates, writes friendly messages, resizes images
+  build/        checks the size of the JavaScript needed to open the site
   prerender/    writes an HTML file for every route
   structures/   builds the bundled protein models from PDB files
 ```

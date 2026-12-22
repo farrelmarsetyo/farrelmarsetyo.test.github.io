@@ -8,6 +8,7 @@
 //     fill(wording.palette.foldProtein, { protein: 'Villin headpiece' })
 
 import data from 'virtual:site-content';
+import { fillLabel } from './fill';
 import type {
   ItemSectionId,
   ItemType,
@@ -46,14 +47,25 @@ export function itemsIn(section: ItemSectionId): SiteItem[] {
   return site.items.filter((item) => item.section === section);
 }
 
-/** The featured items, in the order chosen in settings.yml. */
-export function featuredItems(): SiteItem[] {
-  return site.featured.flatMap((slug) => bySlug.get(slug) ?? []);
-}
-
 /** The menu sections to show, in menu order. */
 export function visibleSections(): MenuSection[] {
   return site.settings.menu.filter((section) => section.visible);
+}
+
+const shownSections = new Set<string>(visibleSections().map((section) => section.id));
+
+/**
+ * Every item a visitor can reach, newest first: the items of the sections
+ * that are shown in the menu. Use this (not `items`) for lists, search and
+ * the command palette, so that "show: no" hides a section everywhere.
+ */
+export function visibleItems(): SiteItem[] {
+  return site.items.filter((item) => shownSections.has(item.section));
+}
+
+/** The featured items, in the order chosen in settings.yml (only those in a section that is shown). */
+export function featuredItems(): SiteItem[] {
+  return site.featured.flatMap((slug) => bySlug.get(slug) ?? []).filter((item) => shownSections.has(item.section));
 }
 
 /** One menu section by id, shown or not. */
@@ -66,30 +78,33 @@ export function section(id: SectionId): MenuSection | undefined {
  *     fill('Fold {protein}', { protein: 'Ubiquitin' })  ->  'Fold Ubiquitin'
  * A word with no value is left as it is.
  */
-export function fill(label: string, values: Record<string, string | number> = {}): string {
-  return label.replace(/\{(\w+)\}/g, (whole, name: string) =>
-    Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : whole,
-  );
+export const fill = fillLabel;
+
+/** The name of a kind of item as a card shows it ("iGEM project"), from wording.yml. */
+export function typeName(type: ItemType): string {
+  return site.wording.types[type];
 }
 
-/** "Project" or "Projects", from wording.yml. */
-export function typeName(type: ItemType, count = 1): string {
-  const names = site.wording.types;
-  const one: Record<ItemType, string> = {
-    project: names.projectOne,
-    igem: names.igemOne,
-    publication: names.publicationOne,
-    talk: names.talkOne,
-    award: names.awardOne,
-  };
-  const many: Record<ItemType, string> = {
-    project: names.projectMany,
-    igem: names.igemMany,
-    publication: names.publicationMany,
-    talk: names.talkMany,
-    award: names.awardMany,
-  };
-  return count === 1 ? one[type] : many[type];
+/** The bundled proteins by PDB id, and the label of wording.yml (group "proteins") that names each. */
+const PROTEIN_LABELS: Readonly<Record<string, keyof Wording['proteins']>> = {
+  '1L2Y': 'trpCage',
+  '1YRF': 'villin',
+  '1PGB': 'proteinG',
+  '1UBQ': 'ubiquitin',
+};
+
+/**
+ * The everyday name of a protein, from wording.yml: proteinName('1UBQ') -> "Ubiquitin".
+ * A PDB id the wording does not know gets `fallback` (the name in the structure file).
+ */
+export function proteinName(pdbId: string, fallback: string = pdbId): string {
+  const label = PROTEIN_LABELS[pdbId.toUpperCase()];
+  return label === undefined ? fallback : site.wording.proteins[label];
+}
+
+/** Every protein the wording names: { '1UBQ': 'Ubiquitin', ... }. */
+export function proteinNames(): Record<string, string> {
+  return Object.fromEntries(Object.entries(PROTEIN_LABELS).map(([id, label]) => [id, site.wording.proteins[label]]));
 }
 
 /** "1 item" or "3 items", from wording.yml. */
@@ -97,3 +112,16 @@ export function countLabel(count: number): string {
   const { countOne, countMany } = site.wording.content;
   return fill(count === 1 ? countOne : countMany, { count });
 }
+
+/** The small grey line of a card: "iGEM project · October 2025", from wording.yml. */
+export function metaLine(item: SiteItem): string {
+  return fill(site.wording.content.metaLine, { type: typeName(item.type), date: item.date.display });
+}
+
+/** The name of the section an item belongs to, as the menu shows it. */
+export function sectionName(id: SectionId): string {
+  return section(id)?.name ?? '';
+}
+
+export { highlight, htmlToText, itemSearchText, matchRanges, matches, normalise, queryWords, rank } from './search';
+export type { TextPiece } from './search';

@@ -2,10 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Portfolio (under construction)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- Title, description, colours, widths and typeface come from my-site/settings.yml.
+         The build writes them here (tools/content/head.ts). Do not type them by hand. -->
+    <!--site:head-->
   </head>
   <body>
-    <p>Under construction. See <a href="/sim-test.html">the simulation test page</a>.</p>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

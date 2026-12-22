@@ -8,9 +8,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import type { ImageVariant, SiteImage } from '../../src/content/types';
-import type { MessageList } from './messages';
-import { closest } from './text';
+import type { ImageVariant, SiteImage } from '../../src/content/types.ts';
+import type { MessageList } from './messages.ts';
+import { closest } from './text.ts';
 
 /** Widths in pixels: thumbnail, card, full view. Never larger than the original. */
 export const IMAGE_WIDTHS = [112, 640, 1280];

@@ -1,0 +1,51 @@
+/* PlaceholderImage: an item's picture, or a quiet plate when there is none.
+   Safe to change: sizes. Colours come from my-site/settings.yml. */
+
+.item-image {
+  display: block;
+  border: 1px solid var(--line);
+  /* Shown while a picture is on its way, and behind the plate. */
+  background: color-mix(in srgb, var(--line) 35%, var(--bg));
+  object-fit: cover;
+}
+
+/* The small square of a compact card. Two lines of text are exactly as tall
+   (--thumb is set in RightColumn.css; 48px for 15px text). */
+.item-image--thumb {
+  flex: none;
+  width: var(--thumb, 48px);
+  height: var(--thumb, 48px);
+}
+
+/* On top of a featured card: always 16:9, the picture is cut to fit. */
+.item-image--wide {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+/* On an item's page: the whole picture, never cut. A very tall one is held to
+   a sensible height and shown whole inside the frame. */
+.item-image--full {
+  width: 100%;
+  height: auto;
+  /* Never more than two fifths of the window, so the text under it is in sight. */
+  max-height: min(480px, 40dvh);
+  object-fit: contain;
+}
+
+/* No picture: the plate, with the year set small and grey in the middle. */
+.item-image--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.item-image--full.item-image--empty {
+  aspect-ratio: 16 / 9;
+}

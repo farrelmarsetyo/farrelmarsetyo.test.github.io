@@ -5,7 +5,7 @@
 // Nothing in here is written by hand: to change what the site says, edit the
 // files in my-site/.
 
-import type { Wording } from '../../tools/content/defaults';
+import type { Wording } from '../../tools/content/defaults.ts';
 
 export type { Wording };
 
@@ -26,7 +26,13 @@ export const ITEM_TYPES = ['project', 'igem', 'publication', 'talk', 'award'] as
 export type ItemType = (typeof ITEM_TYPES)[number];
 
 /** The sections that list items (the others are single pages). */
-export type ItemSectionId = 'research' | 'igem' | 'publications' | 'talks-and-awards';
+export const ITEM_SECTION_IDS = ['research', 'publications', 'igem', 'talks-and-awards'] as const satisfies readonly SectionId[];
+export type ItemSectionId = (typeof ITEM_SECTION_IDS)[number];
+
+/** Is this one of the sections that list items? */
+export function isItemSectionId(id: string): id is ItemSectionId {
+  return (ITEM_SECTION_IDS as readonly string[]).includes(id);
+}
 
 /** The type decides the section, whichever folder the file is in. */
 export const SECTION_OF_TYPE: Record<ItemType, ItemSectionId> = {

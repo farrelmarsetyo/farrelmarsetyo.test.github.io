@@ -43,7 +43,7 @@
 import type { ProteinPhase, ProteinSource } from '../../state/proteinStore';
 import { DEFAULT_HEAT } from '../../state/proteinStore';
 import { MAX_GUIDES } from '../contracts';
-import { foldWording } from '../foldWording';
+import { foldWording } from '../../content/foldWording';
 import { PULL_FRICTION } from '../pulling';
 import type { Director, DirectorHost, GuideList, LoadedModel, Snapshot } from '../contracts';
 import { CHALLENGE, ChallengeGame } from './challengeRules';

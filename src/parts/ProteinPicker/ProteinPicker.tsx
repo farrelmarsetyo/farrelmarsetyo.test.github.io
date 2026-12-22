@@ -2,13 +2,13 @@
 // pressed, the list of the bundled proteins to choose from (name, PDB id,
 // number of residues).
 // Safe to change: the look in ProteinPicker.css. The wording is in
-// src/protein/foldWording.ts; the list of proteins comes from the bundled
+// my-site/wording.yml (controls); the list of proteins comes from the bundled
 // structures (npm run structures), not from this file.
 // Keyboard: Enter, Space or an arrow key opens the list; arrows, Home, End or
 // typing a name move through it; Enter or Space chooses; Escape closes.
 import { useEffect, useId, useRef, useState } from 'react';
 import type { JSX, KeyboardEvent } from 'react';
-import { fillWording, foldWording } from '../../protein/foldWording';
+import { fillWording, foldWording } from '../../content/foldWording';
 import { proteinCommands } from '../../state/proteinStore';
 import { useProteinStore } from '../../state/useProteinStore';
 import './ProteinPicker.css';
@@ -122,7 +122,8 @@ export function ProteinPicker({ compact = false, placement = 'up', onOpen }: Pro
     if (found >= 0) setActive(found);
   };
 
-  const fullName = selected ? fillWording(foldWording.controls.proteinOption, { name: selected.name, id: selected.id, n: selected.n }) : '';
+  // What a screen reader says for the button. It starts with the words the button shows, so that voice control finds it.
+  const spokenName = selected ? fillWording(foldWording.controls.proteinShown, { name: selected.name, id: selected.id, n: selected.n }) : foldWording.controls.protein;
   const rootClass = `protein-picker protein-picker--${placement}${compact ? ' protein-picker--compact' : ''}`;
 
   return (
@@ -134,7 +135,7 @@ export function ProteinPicker({ compact = false, placement = 'up', onOpen }: Pro
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        aria-label={fillWording(foldWording.controls.proteinShown, { protein: fullName })}
+        aria-label={spokenName}
         onClick={() => (open ? close(false) : openList(selectedIndex))}
         onKeyDown={onButtonKeyDown}
       >

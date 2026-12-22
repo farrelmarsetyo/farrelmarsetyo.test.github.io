@@ -1,15 +1,15 @@
 // Reads one content file: the details between the --- lines at the top, then
 // the text. Used for projects, publications, talks, awards and the pages.
 
-import { ITEM_TYPES } from '../../src/content/types';
-import type { ItemDate, ItemType, SiteLink } from '../../src/content/types';
-import { parseDate } from './dates';
-import type { Wording } from './defaults';
-import type { MessageList } from './messages';
-import { andList, didYouMean, hasTodo } from './text';
-import { LINK_HELP, toLink, toYesNo } from './values';
-import { readYaml } from './yamlRead';
-import type { YEntry, YMap } from './yamlRead';
+import { ITEM_TYPES } from '../../src/content/types.ts';
+import type { ItemDate, ItemType, SiteLink } from '../../src/content/types.ts';
+import { parseDate } from './dates.ts';
+import type { Wording } from './defaults.ts';
+import type { MessageList } from './messages.ts';
+import { andList, didYouMean, hasTodo } from './text.ts';
+import { LINK_HELP, linkTrouble, toLink, toYesNo } from './values.ts';
+import { hashHelp, readYaml, trailingNoteHelp, trailingNotes } from './yamlRead.ts';
+import type { YEntry, YMap } from './yamlRead.ts';
 
 export const ITEM_FIELDS = [
   'title',
@@ -78,6 +78,8 @@ export function readDetails(split: Extract<SplitFile, { ok: true }>, msgs: Messa
     msgs.error(parsed.problem.text, parsed.problem.line);
     return { ok: false };
   }
+  // "type: igem # keep": the note is part of the value. Said before the message about the value itself.
+  for (const found of trailingNotes(parsed.root)) msgs.warning(trailingNoteHelp(found), found.line);
   if (parsed.root === null) return { ok: true, map: null };
   if (parsed.root.kind !== 'map') {
     msgs.error(
@@ -154,6 +156,12 @@ export function textField(
     return { state: 'bad', line: entry.line };
   }
   const value = entry.value.value.replace(/\s*\n\s*/g, ' ').trim();
+  if (value === '' && entry.value.lostToHash !== undefined) {
+    const text = hashHelp(name, entry.value.lostToHash);
+    if (level === 'error') msgs.error(text, entry.line);
+    else msgs.warning(`${text}  Leaving it off for now.`, entry.line);
+    return { state: 'bad', line: entry.line };
+  }
   if (value === '') return { state: 'missing' };
   if (hasTodo(value)) return { state: 'todo', line: entry.line };
   return { state: 'ok', value, line: entry.line };
@@ -174,6 +182,8 @@ export interface DraftItem {
   image: { name: string; line: number } | null;
   pdbId: string | null;
   featured: boolean;
+  /** The line of "featured:" in the file, when it has one. */
+  featuredLine?: number;
   body: string;
   bodyFirstLine: number;
 }
@@ -189,6 +199,8 @@ export interface ItemContext {
   wording: Wording;
   base: string;
   fileExists: (name: string) => boolean;
+  /** The names of the files in my-site/files, for "did you mean". */
+  fileNames?: readonly string[];
 }
 
 export function readItem(
@@ -362,10 +374,7 @@ export function readItem(
         }
         const link = toLink(entry.key, address, ctx.base, ctx.fileExists);
         if (!link) {
-          msgs.warning(
-            `the link "${entry.key}" has the address "${address}", which I can't turn into a link, so it is not shown. ${LINK_HELP}`,
-            entry.line,
-          );
+          msgs.warning(linkTrouble(entry.key, address, ctx.fileNames), entry.line);
           continue;
         }
         links.push(link);
@@ -428,6 +437,7 @@ export function readItem(
       image,
       pdbId,
       featured,
+      featuredLine: featuredEntry?.line,
       body: split.body,
       bodyFirstLine: split.bodyFirstLine,
     },

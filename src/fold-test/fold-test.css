@@ -14,7 +14,7 @@ html[data-theme='light'] {
 }
 
 html[data-theme='dark'] {
-  --bg: #101214;
+  --bg: #0f1413;
   --text: #e8eaed;
   --muted: #9198a1;
   --line: #2a2e33;

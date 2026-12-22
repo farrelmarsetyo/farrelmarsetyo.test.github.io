@@ -2,17 +2,22 @@
 // The window says, in plain language, what the simulation is and is not, what
 // pulling, the heat slider and "Fold it yourself" change in it, what the two
 // numbers mean, and which published structures the proteins come from.
-// Safe to change: the look in AboutSimulation.css; the text in
-// src/protein/foldWording.ts (about: ...).
+// Safe to change: the look in AboutSimulation.css. The text is the page
+// my-site/pages/about-this-simulation.md; the few labels around it are in
+// my-site/wording.yml (simulation-info).
 // Do not: type a title, citation or DOI here. They are copied from the PDB
 // entries when the structures are built (npm run structures) and read from
 // there, so they cannot drift from the source.
 import { useEffect, useId, useRef, useState } from 'react';
 import type { JSX, MouseEvent } from 'react';
-import { fillWording, foldWording } from '../../protein/foldWording';
+import { pages, proteinName, wording } from '../../content';
+import { fillWording, foldWording } from '../../content/foldWording';
 import { BUNDLED_MODELS, loadBundledModel } from '../../simulation/data';
 import type { ModelSource } from '../../simulation/types';
 import { useProteinStore } from '../../state/useProteinStore';
+import { Glyph } from '../shared/Glyph';
+import { doiUrl, pdbEntryUrl } from '../shared/pdbLinks';
+import { VisuallyHidden } from '../shared/VisuallyHidden';
 import './AboutSimulation.css';
 
 /** One published structure, as its PDB entry describes it. */
@@ -25,7 +30,8 @@ export interface AboutSource extends Pick<ModelSource, 'pdbId' | 'title' | 'cita
 export async function loadAboutSources(): Promise<AboutSource[]> {
   const models = await Promise.all(BUNDLED_MODELS.map((info) => loadBundledModel(info.id)));
   return models.map((model) => ({
-    name: model.name,
+    // The everyday name is a label (my-site/wording.yml, proteins); title, citation and DOI are the PDB entry's own.
+    name: proteinName(model.source.pdbId, model.name),
     pdbId: model.source.pdbId,
     title: model.source.title,
     citation: model.source.citation,
@@ -43,18 +49,8 @@ export function AboutSimulationText({ sources }: AboutSimulationTextProps): JSX.
   const words = foldWording.about;
   return (
     <div className="about-simulation__text">
-      {words.body.map((paragraph) => (
-        <p key={paragraph}>{paragraph}</p>
-      ))}
-      <h3>{words.handsTitle}</h3>
-      {words.hands.map((paragraph) => (
-        <p key={paragraph}>{paragraph}</p>
-      ))}
-      <h3>{words.measuresTitle}</h3>
-      {words.measures.map((paragraph) => (
-        <p key={paragraph}>{paragraph}</p>
-      ))}
-      <h3>{words.sourcesTitle}</h3>
+      {/* Farrel's own page, already turned into HTML (and made safe) when the site was built. It ends with the heading for the list below. */}
+      <div className="about-simulation__page" dangerouslySetInnerHTML={{ __html: pages.aboutThisSimulation.html }} />
       {sources === null ? (
         <p>{words.sourcesLoading}</p>
       ) : (
@@ -63,16 +59,20 @@ export function AboutSimulationText({ sources }: AboutSimulationTextProps): JSX.
             <li key={source.pdbId}>
               <p className="about-simulation__source-head">
                 {source.name ? <strong>{source.name}</strong> : null}
-                <a href={fillWording(words.pdbUrl, { id: encodeURIComponent(source.pdbId) })} target="_blank" rel="noreferrer">
+                <a href={pdbEntryUrl(source.pdbId)} target="_blank" rel="noopener noreferrer">
                   {fillWording(words.pdbLink, { id: source.pdbId })}
+                  <Glyph name="external" />
+                  <VisuallyHidden> ({wording.accessibility.externalLink})</VisuallyHidden>
                 </a>
               </p>
               <p className="about-simulation__entry">{source.title}</p>
               <p className="about-simulation__entry">{source.citation}</p>
               {source.doi ? (
                 <p className="about-simulation__entry">
-                  <a href={fillWording(words.doiUrl, { doi: encodeURI(source.doi) })} target="_blank" rel="noreferrer">
+                  <a href={doiUrl(source.doi)} target="_blank" rel="noopener noreferrer">
                     {fillWording(words.doiLink, { doi: source.doi })}
+                    <Glyph name="external" />
+                    <VisuallyHidden> ({wording.accessibility.externalLink})</VisuallyHidden>
                   </a>
                 </p>
               ) : null}
@@ -145,7 +145,7 @@ export function AboutSimulation(): JSX.Element {
         {open ? (
           <div className="about-simulation__window">
             <header className="about-simulation__head">
-              <h2 id={titleId}>{foldWording.about.title}</h2>
+              <h2 id={titleId}>{pages.aboutThisSimulation.title ?? foldWording.about.title}</h2>
               <button className="about-simulation__close" type="button" onClick={() => setOpen(false)}>
                 {foldWording.about.close}
               </button>

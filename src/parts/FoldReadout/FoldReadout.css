@@ -1,15 +1,14 @@
 /* FoldReadout: "% folded", RMSD, the small chart and the phase word.
-   Colours and font come from the shared variables (settings.yml). */
+   Colours, typeface and text size come from my-site/settings.yml.
+   Safe to change: the width and the gaps. */
 
 .fold-readout {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  width: 9.5rem;
+  width: 152px;
   color: var(--text);
-  font-family: var(--font, inherit);
-  font-size: 0.875rem;
-  line-height: 1.4;
+  font-size: var(--text-small);
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
   /* The readout lies over the protein: let the pointer through to it. */
   pointer-events: none;
@@ -21,7 +20,7 @@
 }
 
 .fold-readout__percent {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .fold-readout__rmsd,
@@ -32,8 +31,8 @@
 .fold-readout__chart {
   display: block;
   width: 100%;
-  height: 1.75rem;
-  margin: 0.3rem 0;
+  height: 28px;
+  margin: var(--space-1) 0;
 }
 
 /* Read by screen readers, not shown. */

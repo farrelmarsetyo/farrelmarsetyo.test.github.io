@@ -2,16 +2,19 @@
 // the heat, unfold or fold again, pause, reset the view, start "Fold it
 // yourself", and open "About this simulation".
 // It comes in two shapes:
-//   variant="panel"  a block about 330px wide for the bottom of the right column
+//   variant="panel"  a block for the bottom of the content column: the protein
+//                    (with "About this simulation" on the same line), the
+//                    heat, three buttons, and "Fold it yourself"
 //   variant="bar"    one row of large buttons for the bottom of a phone screen;
 //                    the heat slider and the less used buttons are behind "More"
 // Safe to change: sizes and spacing in FoldControls.css. The wording is in
-// src/protein/foldWording.ts.
+// my-site/wording.yml (controls, challenge). Whether "Fold it yourself" is
+// offered is "challenge" in my-site/settings.yml.
 // Do not: make the protein do things from here directly. Every button calls a
 // command of src/state/proteinStore.ts, the same commands the command palette uses.
 import { useEffect, useId, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { fillWording, foldWording } from '../../protein/foldWording';
+import { fillWording, foldWording } from '../../content/foldWording';
 import { proteinCommands } from '../../state/proteinStore';
 import { useProteinStore } from '../../state/useProteinStore';
 import { AboutSimulation } from '../AboutSimulation/AboutSimulation';
@@ -28,12 +31,22 @@ interface ControlState {
   inert: boolean;
   /** "Fold it yourself" is running: unfolding, refolding and the temperature are the game's. */
   playing: boolean;
+  /** "Fold it yourself" is offered on this site (settings.yml). */
+  offered: boolean;
+  /**
+   * The 3D code or the protein is still on its way: a press on Unfold, Reset
+   * view or "Fold it yourself" would be lost, so those wait. (The heat slider
+   * does not: where it is set now is where the protein starts.)
+   */
+  loading: boolean;
 }
 
 function useControlState(): ControlState {
   const inert = useProteinStore((s) => s.capability === 'static' || s.capability === 'none' || s.phase === 'error');
   const playing = useProteinStore((s) => s.challenge.active);
-  return { inert, playing };
+  const offered = useProteinStore((s) => s.challengeOffered);
+  const loading = useProteinStore((s) => s.phase === 'loading');
+  return { inert, playing, offered, loading };
 }
 
 function HeatSlider({ disabled }: { disabled: boolean }): JSX.Element {
@@ -97,27 +110,30 @@ function ResetViewButton({ disabled }: { disabled: boolean }): JSX.Element {
 }
 
 function Panel(): JSX.Element {
-  const { inert, playing } = useControlState();
+  const { inert, playing, offered, loading } = useControlState();
   return (
     <section className="fold-controls fold-controls--panel" aria-label={foldWording.controls.label}>
       <div className="fold-controls__field">
-        <span className="fold-controls__label">{foldWording.controls.protein}</span>
+        {/* The panel's first line: what the picker below it chooses, and the way to read what all this is. */}
+        <div className="fold-controls__head">
+          <span className="fold-controls__label">{foldWording.controls.protein}</span>
+          <AboutSimulation />
+        </div>
         <ProteinPicker />
       </div>
       <HeatSlider disabled={inert || playing} />
       <div className="fold-controls__buttons">
-        <UnfoldButton disabled={inert || playing} />
+        <UnfoldButton disabled={inert || playing || loading} />
         <PauseButton disabled={inert} />
-        <ResetViewButton disabled={inert} />
+        <ResetViewButton disabled={inert || loading} />
       </div>
-      <ChallengePanel variant="panel" disabled={inert} />
-      <AboutSimulation />
+      {offered ? <ChallengePanel variant="panel" disabled={inert || loading} /> : null}
     </section>
   );
 }
 
 function Bar(): JSX.Element {
-  const { inert, playing } = useControlState();
+  const { inert, playing, offered, loading } = useControlState();
   const [moreOpen, setMoreOpen] = useState(false);
   const rootRef = useRef<HTMLElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -154,31 +170,10 @@ function Bar(): JSX.Element {
       }}
     >
       <ChallengePanel variant="strip" />
-      {moreOpen ? (
-        <div className="fold-controls__more" id={moreId} role="group" aria-label={foldWording.controls.moreLabel}>
-          <HeatSlider disabled={inert || playing} />
-          <div className="fold-controls__buttons">
-            <ResetViewButton disabled={inert} />
-            <button
-              className="fold-controls__button"
-              type="button"
-              disabled={inert}
-              onClick={() => {
-                proteinCommands.startChallenge();
-                setMoreOpen(false);
-                moreRef.current?.focus();
-              }}
-            >
-              {foldWording.challenge.start}
-            </button>
-          </div>
-          <AboutSimulation />
-        </div>
-      ) : null}
       <div className="fold-controls__row">
         {/* Only one pop-up at a time: the list of proteins would open over the "More" controls. */}
         <ProteinPicker compact onOpen={() => setMoreOpen(false)} />
-        <UnfoldButton disabled={inert || playing} />
+        <UnfoldButton disabled={inert || playing || loading} />
         <PauseButton disabled={inert} />
         <button
           className="fold-controls__button"
@@ -191,6 +186,30 @@ function Bar(): JSX.Element {
           {foldWording.controls.more}
         </button>
       </div>
+      {/* After the row in the page's order, so that Tab goes from "More" straight into it; CSS places it above the bar. */}
+      {moreOpen ? (
+        <div className="fold-controls__more" id={moreId} role="group" aria-label={foldWording.controls.moreLabel}>
+          <HeatSlider disabled={inert || playing} />
+          <div className="fold-controls__buttons">
+            <ResetViewButton disabled={inert || loading} />
+            {offered ? (
+              <button
+                className="fold-controls__button"
+                type="button"
+                disabled={inert || loading}
+                onClick={() => {
+                  proteinCommands.startChallenge();
+                  setMoreOpen(false);
+                  moreRef.current?.focus();
+                }}
+              >
+                {foldWording.challenge.start}
+              </button>
+            ) : null}
+          </div>
+          <AboutSimulation />
+        </div>
+      ) : null}
     </section>
   );
 }

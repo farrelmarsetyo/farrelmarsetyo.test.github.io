@@ -2,7 +2,8 @@
 // Each helper returns null when the text cannot be used, so the caller can
 // fall back to a default and explain.
 
-import type { SiteLink } from '../../src/content/types';
+import type { SiteLink } from '../../src/content/types.ts';
+import { closest } from './text.ts';
 
 const YES = ['yes', 'y', 'true', 'on'];
 const NO = ['no', 'n', 'false', 'off'];
@@ -94,3 +95,37 @@ export function toLink(
 
 export const LINK_HELP =
   'Write a full web address that starts with https://, an email address like you@example.com, or files/name.pdf for something in the files folder.';
+
+/**
+ * Why an address could not be turned into a link, in plain words. When it
+ * points into the files folder the trouble is the file, not the address, so
+ * the message says which file is missing and which one was probably meant.
+ */
+export function linkTrouble(
+  name: string,
+  addressText: string,
+  fileNames: readonly string[] | undefined,
+): string {
+  const address = addressText.trim();
+  const file = /^(?:\.?\/)?files\/(.+)$/.exec(address);
+  if (file && !/\s/.test(address)) {
+    const guess = fileNames ? closest(file[1], fileNames) : null;
+    // No near miss: showing what is there usually settles it.
+    const there =
+      guess || !fileNames
+        ? ''
+        : fileNames.length === 0
+          ? ' The files folder is empty.'
+          : fileNames.length <= 8
+            ? ` The files folder holds: ${fileNames.join(', ')}.`
+            : '';
+    return (
+      `the link "${name}" points to files/${file[1]}, but there is no file with that name in the files folder, so the link is not shown.` +
+      `${guess ? ` Did you mean "files/${guess}"?` : there} Upload the file there, or check the spelling including capital letters.`
+    );
+  }
+  if (file) {
+    return `the link "${name}" points to "${address}", but a file name in a link can't contain spaces, so the link is not shown. Rename the file in the files folder so it has no spaces (for example with hyphens), and write the new name here.`;
+  }
+  return `the link "${name}" has the address "${address}", which I can't turn into a link, so it is not shown. ${LINK_HELP}`;
+}

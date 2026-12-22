@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "check-content": "tsx tools/content/check.ts",
     "structures": "tsx tools/structures/build-structures.ts"
   },
   "dependencies": {
@@ -17,6 +18,9 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@fontsource/commit-mono": "^5.3.1",
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

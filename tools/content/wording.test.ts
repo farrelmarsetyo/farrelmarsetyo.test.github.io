@@ -5,12 +5,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_WORDING } from './defaults';
-import type { Message } from './messages';
-import { camelToKebab, kebabToCamel } from './text';
-import { wordingYaml } from './testSite';
-import { readWording } from './wording';
-import { readYaml } from './yamlRead';
+import { DEFAULT_WORDING } from './defaults.ts';
+import type { Message } from './messages.ts';
+import { camelToKebab, kebabToCamel } from './text.ts';
+import { wordingYaml } from './testSite.ts';
+import { readWording } from './wording.ts';
+import { readYaml } from './yamlRead.ts';
 
 const REAL = resolve(__dirname, '../../my-site/wording.yml');
 

@@ -1,0 +1,275 @@
+/* MobileSheet: the sheet with menu and content on a narrow screen.
+   It slides up from behind the bottom bar, over the protein's controls and
+   the lower part of the protein, and stops below the top of the screen so
+   the protein stays in view (--sheet-peek, set at the end of Shell.css).
+   Safe to change: the head's height, the handle's size, the speeds. */
+
+/* Wide screens: no sheet. The two children take their places in the Shell's grid. */
+.mobile-sheet {
+  display: contents;
+}
+
+.mobile-sheet__head,
+.mobile-sheet__scrim {
+  display: none;
+}
+
+@media (width < 1100px) {
+  .mobile-sheet {
+    z-index: 10;
+    display: flex;
+    /* Over the protein (row 1) and the protein's controls (row 2); the row with the name stays in view. */
+    grid-area: 1 / 1 / 3 / -1;
+    flex-direction: column;
+    align-self: end;
+    min-width: 0;
+    height: calc(100% - var(--sheet-peek));
+    min-height: 0;
+    /* A phone on its side: keep clear of the notch. */
+    padding-right: env(safe-area-inset-right, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    /* The one strong line on the screen: this is the edge of something lying on top. */
+    border-top: 1px solid var(--text);
+    background: var(--bg);
+    outline: none;
+  }
+
+  .mobile-sheet[data-open='false'] {
+    display: none;
+    transform: translateY(100%);
+  }
+
+  /* Without JavaScript there is no protein and no button that works: the sheet is simply there. */
+  @media (scripting: none) {
+    .mobile-sheet[data-open='false'] {
+      display: flex;
+      transform: none;
+    }
+  }
+
+  /* Sliding. Browsers that cannot do it show and hide the sheet at once. */
+  .mobile-sheet[data-motion] {
+    transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+    transition:
+      transform 0.32s cubic-bezier(0.32, 0.72, 0, 1),
+      display 0.32s allow-discrete;
+  }
+
+  /* Going away is quicker than arriving. */
+  .mobile-sheet[data-motion][data-open='false'] {
+    transition-duration: 0.18s;
+    transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+  }
+
+  @starting-style {
+    .mobile-sheet[data-motion][data-open='true'] {
+      transform: translateY(100%);
+    }
+  }
+
+  /* Under the finger it follows the finger, with no delay. */
+  .mobile-sheet[data-dragging] {
+    transition: none;
+  }
+
+  /* The protein above the sheet: one tap there closes the sheet. Nothing to see. */
+  .mobile-sheet__scrim {
+    z-index: 9;
+    grid-area: 1 / 1 / 3 / -1;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-sheet__scrim[data-open='true'] {
+    display: block;
+  }
+
+  /* ---- the strip at the top: handle, "Menu" / "Content", close ---- */
+
+  .mobile-sheet__head {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: stretch;
+    justify-content: space-between;
+    height: 52px;
+    padding: 0 var(--space-1) 0 var(--space-2);
+    border-bottom: 1px solid var(--line);
+    /* The whole strip can be pulled down; the page must not try to scroll instead. */
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* A short line that says "this can be pulled". */
+  .mobile-sheet__handle {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 32px;
+    height: 2px;
+    margin-left: -16px;
+    background: var(--muted);
+    pointer-events: none;
+  }
+
+  .mobile-sheet__tabs {
+    display: flex;
+    min-width: 0;
+  }
+
+  /* The half that is showing: dark, bold, underlined by the strip's own line. The other: grey. */
+  .mobile-sheet__tab {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--touch-height);
+    margin-bottom: -1px;
+    padding: var(--space-2) var(--space-2) 0;
+    border: 0;
+    border-bottom: 1px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-sheet__tab[aria-pressed='true'] {
+    border-bottom-color: var(--text);
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .mobile-sheet__tab:focus-visible,
+  .mobile-sheet__close:focus-visible {
+    outline-offset: -4px;
+  }
+
+  .mobile-sheet__close {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--touch-height);
+    padding: var(--space-2) 0 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 1.4em;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobile-sheet__close .ui-glyph {
+    color: inherit;
+  }
+
+  /* ---- the two halves ---- */
+
+  .mobile-sheet > [data-sheet-part] {
+    flex: 1 1 auto;
+  }
+
+  /* One half at a time. */
+  .mobile-sheet[data-tab='menu'] > [data-sheet-part='content'],
+  .mobile-sheet[data-tab='content'] > [data-sheet-part='menu'] {
+    display: none;
+  }
+
+  /* Typing in a field must not make an iPhone zoom the page: it does below 16px. */
+  .mobile-sheet input:not([type='range'], [type='checkbox'], [type='radio']),
+  .mobile-sheet select,
+  .mobile-sheet textarea {
+    font-size: max(16px, var(--text-size));
+  }
+}
+
+/* ---- room for both halves side by side: menu | content ---- */
+
+@media (width >= 720px) and (width < 1100px) {
+  .mobile-sheet {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: var(--menu-width) minmax(0, 1fr);
+  }
+
+  .mobile-sheet__head {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-content: flex-end;
+    height: calc(var(--touch-height) + 1px);
+  }
+
+  .mobile-sheet__handle {
+    top: 50%;
+    margin-top: -1px;
+  }
+
+  .mobile-sheet__close {
+    padding-top: 0;
+  }
+
+  /* Nothing to choose: both are in view. */
+  .mobile-sheet__tabs {
+    display: none;
+  }
+
+  .mobile-sheet[data-tab] > [data-sheet-part='menu'],
+  .mobile-sheet[data-tab] > [data-sheet-part='content'] {
+    display: flex;
+    grid-row: 2;
+  }
+
+  .mobile-sheet[data-tab] > [data-sheet-part='menu'] {
+    grid-column: 1;
+    border-right: 1px solid var(--line);
+  }
+
+  .mobile-sheet[data-tab] > [data-sheet-part='content'] {
+    grid-column: 2;
+  }
+
+  /* menu-side: right in settings.yml swaps them here too. */
+  .shell[data-menu-side='right'] .mobile-sheet {
+    grid-template-columns: minmax(0, 1fr) var(--menu-width);
+  }
+
+  .shell[data-menu-side='right'] .mobile-sheet[data-tab] > [data-sheet-part='menu'] {
+    grid-column: 2;
+    border-right: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  .shell[data-menu-side='right'] .mobile-sheet[data-tab] > [data-sheet-part='content'] {
+    grid-column: 1;
+  }
+}
+
+/* One row at the bottom (see MobileBar.css): the sheet lies over the protein only. */
+@media (width >= 840px) and (width < 1100px) {
+  .mobile-sheet,
+  .mobile-sheet__scrim {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+}
+
+/* A phone on its side: every pixel of height counts, so the strip is lower. */
+@media (width < 720px) and (height < 500px) {
+  .mobile-sheet__head {
+    height: calc(var(--touch-height) + 1px);
+  }
+
+  .mobile-sheet__handle {
+    top: 3px;
+  }
+
+  .mobile-sheet__tab,
+  .mobile-sheet__close {
+    padding-top: 0;
+  }
+}

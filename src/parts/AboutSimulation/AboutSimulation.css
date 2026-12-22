@@ -1,15 +1,17 @@
 /* AboutSimulation: the "About this simulation" button and its window.
-   Colours and font come from the shared variables (settings.yml). */
+   Colours, typeface and text size come from my-site/settings.yml; sizes and
+   gaps are the shared steps of src/parts/shared/base.css.
+   Safe to change: gaps and sizes. */
 
-/* The button looks like a quiet link. */
+/* The button looks like a quiet link, as small and grey as the labels next to it. */
 .about-simulation__trigger {
-  min-height: 2.25rem;
+  min-height: var(--space-5);
   padding: 0;
   border: 0;
   background: none;
   color: var(--muted);
   font: inherit;
-  font-family: var(--font, inherit);
+  font-size: var(--text-small);
   text-align: left;
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -18,37 +20,32 @@
 }
 
 .about-simulation__trigger:hover {
-  color: var(--text);
+  color: var(--accent);
 }
 
-.about-simulation__trigger:focus-visible,
-.about-simulation__close:focus-visible,
-.about-simulation a:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
+/* The window: as wide and as far from the top as the search-and-commands window. */
 .about-simulation {
-  width: min(36rem, calc(100vw - 1.5rem));
-  max-height: calc(100dvh - 1.5rem);
+  width: min(560px, calc(100vw - 2 * var(--space-4)));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--space-4));
   padding: 0;
   border: 1px solid var(--text);
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font, inherit);
-  font-size: var(--text-size, inherit);
-  line-height: 1.55;
+  line-height: 1.6;
   overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 
-/* The page behind is dimmed with the page's own background colour. */
+/* The page behind is washed out with the page's own background colour; the protein keeps moving. */
 .about-simulation::backdrop {
-  background: var(--bg);
-  opacity: 0.8;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
 }
 
 .about-simulation__window {
-  padding: 0 1.25rem 1.25rem;
+  padding: 0 var(--space-4) var(--space-5);
 }
 
 .about-simulation__head {
@@ -57,49 +54,65 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.9rem 0 0.7rem;
+  gap: var(--space-4);
+  height: var(--bar-height);
+  /* The bar reaches both edges of the window, so text passing under it is covered. */
+  margin: 0 calc(-1 * var(--space-4));
+  padding: 0 var(--space-2) 0 var(--space-4);
   border-bottom: 1px solid var(--line);
   background: var(--bg);
 }
 
 .about-simulation__head h2 {
   margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: calc(var(--text-size) + 1px);
+  font-weight: 700;
 }
 
+/* "Close": the same quiet button as in the search-and-commands window. */
 .about-simulation__close {
-  /* 44 px: comfortable under a finger. */
-  min-height: 2.75rem;
-  min-width: 2.75rem;
-  padding: 0.3rem 0.9rem;
-  border: 1px solid var(--muted);
+  min-height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 0;
   border-radius: 0;
-  background: var(--bg);
-  color: var(--text);
+  background: none;
+  color: var(--muted);
   font: inherit;
+  font-size: var(--text-small);
   cursor: pointer;
 }
 
 .about-simulation__close:hover {
-  border-color: var(--text);
+  color: var(--accent);
+}
+
+@media (pointer: coarse) {
+  .about-simulation__close {
+    min-width: var(--touch-height);
+    min-height: var(--touch-height);
+  }
 }
 
 .about-simulation__text p {
-  margin: 0.8rem 0 0;
-  max-width: 34rem;
+  margin: var(--space-3) 0 0;
 }
 
-.about-simulation__text h3 {
-  margin: 1.5rem 0 0;
+.about-simulation__text :is(h2, h3) {
+  margin: var(--space-5) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
   font-size: 1em;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .about-simulation a {
   color: var(--accent);
+  text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
+}
+
+.about-simulation a:hover {
+  text-decoration-thickness: 2px;
 }
 
 .about-simulation__sources {
@@ -109,8 +122,8 @@
 }
 
 .about-simulation__sources li {
-  margin-top: 0.8rem;
-  padding-top: 0.8rem;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
   border-top: 1px solid var(--line);
 }
 
@@ -118,19 +131,19 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 0.2rem 1rem;
+  gap: var(--space-1) var(--space-4);
   margin: 0;
 }
 
 .about-simulation__source-head strong {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* Title and citation are shown exactly as the PDB entry gives them (in capitals), a size smaller. */
 .about-simulation__sources .about-simulation__entry {
-  margin: 0.3rem 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--muted);
-  font-size: 0.85em;
+  font-size: var(--text-small);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }

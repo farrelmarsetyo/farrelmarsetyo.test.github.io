@@ -1,0 +1,193 @@
+/* RightColumn: the content column. Its width is --content-width (settings.yml,
+   or what the visitor dragged it to).
+   Safe to change: the numbers below. Colours, typeface and text size come
+   from my-site/settings.yml. */
+
+.right-column {
+  /* Space between the column's edge and its text. */
+  --gutter: var(--space-4);
+  /* The same space on the side where the scrollbar is. Where a scrollbar
+     takes room of its own (--content-scrollbar, measured by RightColumn.tsx:
+     about 10px on Windows and Linux, 0 on a Mac or a phone), that room counts
+     towards it, so the text ends in line with the protein's controls below. */
+  --gutter-end: max(var(--space-1), var(--gutter) - var(--content-scrollbar, 0px));
+  /* Size of an item's or a page's title. */
+  --title-size: calc(var(--text-size) * 1.2);
+  /* Line heights. Older browsers use these plain ratios... */
+  --leading: 1.6;
+  --leading-small: 1.55;
+  --leading-title: 1.35;
+  /* Side of the small square picture of a compact card. */
+  --thumb: 48px;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* ...newer ones round every line to a multiple of 4px (24px for 15px text),
+   so text, pictures and gaps all sit on the same 4px steps. */
+@supports (line-height: round(up, 1px, 4px)) {
+  .right-column {
+    --leading: round(up, calc(var(--text-size) * 1.5), 4px);
+    --leading-small: round(up, calc(var(--text-small) * 1.4), 4px);
+    --leading-title: round(up, calc(var(--title-size) * 1.3), 4px);
+    /* Exactly as tall as two lines of text, whatever the text size. */
+    --thumb: calc(2 * var(--leading));
+  }
+}
+
+/* The one box that scrolls. Cards and pages inside can ask how wide it is
+   (@container content-column) and rearrange themselves. */
+.right-column__scroll {
+  container: content-column / inline-size;
+  line-height: var(--leading);
+  /* Always leaves the scrollbar's room, so nothing jumps sideways between a
+     short page and a long one. */
+  scrollbar-gutter: stable;
+}
+
+/* Where a scrollbar takes room of its own (Windows, Linux), the line under
+   the top bar would stop that much short of the column's edge. This draws the
+   missing bit, so the line meets the edge as it does in the menu column.
+   (No width where the scrollbar lies over the text: nothing is drawn.) */
+@media (width >= 1100px) {
+  .right-column::after {
+    position: absolute;
+    top: calc(var(--bar-height) - 1px);
+    right: 0;
+    width: var(--content-scrollbar, 0px);
+    height: 1px;
+    background: var(--line);
+    content: '';
+    pointer-events: none;
+  }
+}
+
+/* Where a bar stays at the top (lists, items): a link reached with the Tab key
+   is scrolled clear of it. */
+.right-column__scroll:has(.right-column__bar) {
+  scroll-padding-top: calc(var(--bar-height) + var(--space-2));
+}
+
+/* The bar that stays at the top while the rest scrolls: the search field of a
+   list, the Back link of an item. Used together with .ui-bar. */
+.right-column__bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0 var(--gutter-end) 0 var(--gutter);
+  background: var(--bg);
+}
+
+/* The bar of a page without a search field or a Back link ("Page not found"):
+   it holds the page's name. A long name takes a second line instead of being cut. */
+.right-column__bar--title {
+  height: auto;
+  min-height: var(--bar-height);
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+/* The title of whatever is open: an item, About, Contact, "Page not found".
+   One size for all of them. The site has three sizes of text: small
+   (--text-small), normal (--text-size) and this one. */
+.right-column__title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--title-size);
+  font-weight: 700;
+  line-height: var(--leading-title);
+  overflow-wrap: anywhere;
+}
+
+/* ---- the edge that can be dragged ----
+   9px wide, centred on the 1px line between the columns. */
+.resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  z-index: 5;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resize-handle[data-side='right'] {
+  right: -5px;
+  left: auto;
+}
+
+/* The line itself: invisible until the pointer or the keyboard is on it. */
+.resize-handle::before,
+.resize-handle::after {
+  position: absolute;
+  left: 4px;
+  width: 1px;
+  content: '';
+}
+
+.resize-handle::before {
+  top: 0;
+  bottom: 0;
+  background: transparent;
+}
+
+/* A short darker stretch half-way down shows where to take hold. */
+.resize-handle::after {
+  top: calc(50% - var(--space-4));
+  height: var(--space-6);
+  background: var(--muted);
+}
+
+.resize-handle:hover::before,
+.resize-handle:hover::after,
+.resize-handle[data-dragging]::before,
+.resize-handle[data-dragging]::after {
+  background: var(--accent);
+}
+
+/* Keyboard focus: the whole edge becomes a 3px accent line. */
+.resize-handle:focus-visible {
+  outline: none;
+}
+
+.resize-handle:focus-visible::before {
+  left: 3px;
+  width: 3px;
+  background: var(--accent);
+}
+
+.resize-handle:focus-visible::after {
+  background: transparent;
+}
+
+/* No columns to resize on a narrow screen. */
+@media (width < 1100px) {
+  .resize-handle {
+    display: none;
+  }
+}
+
+/* High-contrast mode: the edge's lines are backgrounds, which the browser
+   removes. Draw them, and the keyboard focus, in the visitor's own colours. */
+@media (forced-colors: active) {
+  .resize-handle::after {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .resize-handle:hover::before,
+  .resize-handle:hover::after,
+  .resize-handle[data-dragging]::before,
+  .resize-handle[data-dragging]::after,
+  .resize-handle:focus-visible::before {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .resize-handle:focus-visible::after {
+    background: transparent;
+  }
+}

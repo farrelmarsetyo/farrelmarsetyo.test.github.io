@@ -5,8 +5,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadSite } from './loadSite';
-import { formatReport } from './report';
+import { loadSite } from './loadSite.ts';
+import { formatReport } from './report.ts';
 
 const DIR = resolve(__dirname, '../../my-site');
 

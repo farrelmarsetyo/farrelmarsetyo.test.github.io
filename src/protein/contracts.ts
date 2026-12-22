@@ -52,7 +52,7 @@
  *   setModel(), which runs once per protein. Write into buffers in place.
  * - Colours come only from the StageTheme passed in (the site's CSS
  *   variables). setTheme() is called again whenever the theme changes.
- * - No user-visible text here: strings come from foldWording.ts.
+ * - No user-visible text here: strings come from src/content/foldWording.ts.
  * - Everything in a StageFrame is finite. Keep it that way in what you draw.
  * - Only files under src/protein/ may import 'three'.
  */

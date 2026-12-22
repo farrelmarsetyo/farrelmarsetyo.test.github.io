@@ -1,19 +1,20 @@
 /* ProteinPicker: the button naming the protein, and its list.
-   Colours and font come from the shared variables (settings.yml). */
+   Colours, typeface and text size come from my-site/settings.yml; sizes and
+   gaps are the shared steps of src/parts/shared/base.css.
+   Safe to change: gaps and sizes. */
 
 .protein-picker {
   position: relative;
   min-width: 0;
-  font-family: var(--font, inherit);
 }
 
 .protein-picker__button {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-2);
   width: 100%;
-  min-height: 2.25rem;
-  padding: 0.3rem 0.7rem;
+  min-height: var(--control-height);
+  padding: 0 var(--space-2);
   border: 1px solid var(--muted);
   border-radius: 0;
   background: var(--bg);
@@ -27,12 +28,6 @@
   border-color: var(--text);
 }
 
-.protein-picker__button:focus-visible,
-.protein-picker__list:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 .protein-picker__button .protein-picker__name {
   flex: 1 1 auto;
   min-width: 0;
@@ -44,6 +39,7 @@
 .protein-picker__id {
   flex: none;
   color: var(--muted);
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
 }
 
@@ -54,16 +50,16 @@
 /* A small chevron drawn with two borders: points to where the list opens. */
 .protein-picker__caret {
   flex: none;
-  width: 0.4rem;
-  height: 0.4rem;
-  margin: 0.2rem 0.1rem 0;
+  width: 6px;
+  height: 6px;
+  margin: 3px 2px 0;
   border: solid var(--muted);
   border-width: 1px 0 0 1px;
   transform: rotate(45deg);
 }
 
 .protein-picker--down .protein-picker__caret {
-  margin-top: -0.2rem;
+  margin-top: -3px;
   transform: rotate(225deg);
 }
 
@@ -74,7 +70,7 @@
   box-sizing: border-box;
   min-width: 100%;
   width: max-content;
-  max-width: min(22rem, calc(100vw - 1.5rem));
+  max-width: min(352px, calc(100vw - 2 * var(--space-3)));
   margin: 0;
   padding: 0;
   border: 1px solid var(--text);
@@ -84,21 +80,21 @@
 }
 
 .protein-picker--up .protein-picker__list {
-  bottom: calc(100% + 0.25rem);
+  bottom: calc(100% + var(--space-1));
 }
 
 .protein-picker--down .protein-picker__list {
-  top: calc(100% + 0.25rem);
+  top: calc(100% + var(--space-1));
 }
 
 .protein-picker__option {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: 2.75rem;
-  padding: 0.3rem 0.7rem 0.3rem 0.55rem;
+  min-height: var(--touch-height);
+  padding: var(--space-1) var(--space-3) var(--space-1) calc(var(--space-2) - 2px);
   /* The bar on the left marks the protein that is showing now. */
-  border-left: 0.2rem solid transparent;
+  border-left: 2px solid transparent;
   line-height: 1.3;
   cursor: pointer;
 }
@@ -119,7 +115,7 @@
 
 .protein-picker__detail {
   color: var(--muted);
-  font-size: 0.85em;
+  font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
 }
 

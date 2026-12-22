@@ -1,0 +1,193 @@
+/* NavTreeRow: one row of the menu.
+   The measures (--tree-sign, --tree-gap, --tree-pad, --tree-row, --tree-line)
+   are set in NavTree.css. The words of every row start in the same column,
+   4 characters in: sections after their [+] / [-] sign, the rows inside a
+   section after the line that connects them to it. */
+
+.nav-tree-row {
+  position: relative;
+}
+
+.nav-tree-row__line {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: var(--tree-row);
+}
+
+/* The [+] / [-] button. Its target is a little wider than the sign. */
+.nav-tree-row__toggle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin: 0 0 0 calc(-1 * var(--tree-pad));
+  padding: 0 var(--tree-pad);
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* The focus ring is drawn inside the row, so the rows above and below do not cut it. */
+.nav-tree-row__toggle:focus-visible,
+.nav-tree-row__link:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Fingers: the button is as wide as it is high. The extra width reaches to the
+   left, into the column's margin, so the sign and the words stay where they are. */
+@media (width < 1100px) {
+  .nav-tree-row__toggle {
+    position: relative;
+  }
+
+  .nav-tree-row__toggle::after {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--touch-height);
+    content: '';
+  }
+}
+
+/* The same place in a row that has no button. */
+.nav-tree-row__sign {
+  flex: none;
+  align-self: center;
+  width: var(--tree-sign);
+  margin-right: var(--tree-pad);
+}
+
+.nav-tree-row__toggle .ui-glyph,
+.nav-tree-row__sign {
+  color: var(--muted);
+}
+
+.nav-tree-row__toggle:hover .ui-glyph {
+  color: var(--accent);
+}
+
+.nav-tree-row__link {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--tree-gap);
+  min-width: 0;
+  margin: 0 calc(-1 * var(--tree-pad)) 0 calc(var(--tree-gap) - 2 * var(--tree-pad));
+  padding: 0 var(--tree-pad);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* One line; a long title is cut with "…" (the whole title shows when the pointer rests on it). */
+.nav-tree-row__label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The number sits at the right edge of the column. */
+.nav-tree-row__count {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.nav-tree-row__link:hover {
+  color: var(--accent);
+}
+
+/* The page that is open (and the heading of it named in the address):
+   accent colour, and a short bar at the edge of the column so that it does
+   not depend on colour alone. A closed section that holds the open page is
+   marked the same way, in place of the row that cannot be seen.
+   --menu-inset is the column's side padding (LeftColumn.css). */
+.nav-tree-row__link[aria-current],
+.nav-tree-row[data-holds-current][data-open='false'] > .nav-tree-row__line > .nav-tree-row__link {
+  color: var(--accent);
+}
+
+.nav-tree-row__link[aria-current]::before,
+.nav-tree-row[data-holds-current][data-open='false'] > .nav-tree-row__line > .nav-tree-row__link::before {
+  content: '';
+  position: absolute;
+  top: var(--space-1);
+  bottom: var(--space-1);
+  left: calc(-1 * var(--menu-inset, var(--space-4)));
+  width: 2px;
+  background: var(--accent);
+}
+
+/* The part of a label that matches the filter. */
+.nav-tree-row__label mark {
+  background: none;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+.nav-tree-row__link[aria-current] mark,
+.nav-tree-row__link:hover mark {
+  color: inherit;
+}
+
+/* ---- rows inside a section ---- */
+
+.nav-tree-row[data-depth='1'] {
+  padding-left: calc(var(--tree-sign) + var(--tree-gap) - var(--tree-pad));
+}
+
+/* The bar of the open page is measured from the row, which starts at the column's text edge. */
+.nav-tree-row[data-depth='1'] > .nav-tree-row__line {
+  position: static;
+}
+
+.nav-tree-row[data-depth='1'] .nav-tree-row__link {
+  margin-left: 0;
+  color: var(--muted);
+}
+
+.nav-tree-row[data-depth='1'] .nav-tree-row__link:hover,
+.nav-tree-row[data-depth='1'] .nav-tree-row__link[aria-current] {
+  color: var(--accent);
+}
+
+/* The connecting line: a stem that drops from the middle of the section's
+   sign, and an arm that points at the row. The stem of the last row stops at
+   its arm. Both are 1px wide. */
+.nav-tree-row[data-depth='1']::before,
+.nav-tree-row[data-depth='1']::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--tree-sign) / 2 - 0.5px);
+  pointer-events: none;
+}
+
+.nav-tree-row[data-depth='1']::before {
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid var(--tree-line);
+}
+
+.nav-tree-row[data-depth='1']:last-child::before {
+  bottom: 50%;
+}
+
+.nav-tree-row[data-depth='1']::after {
+  top: 50%;
+  width: calc(var(--tree-sign) / 2 + 0.5px);
+  border-top: 1px solid var(--tree-line);
+}
+
+/* High-contrast mode: the bar that marks the open page is a background, which
+   the browser removes. Draw it in the visitor's own text colour. */
+@media (forced-colors: active) {
+  .nav-tree-row__link[aria-current]::before,
+  .nav-tree-row[data-holds-current][data-open='false'] > .nav-tree-row__line > .nav-tree-row__link::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}

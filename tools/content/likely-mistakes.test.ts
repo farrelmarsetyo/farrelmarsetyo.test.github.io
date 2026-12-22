@@ -6,8 +6,8 @@
 // keep them plain: these are read by someone who does not program.
 
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS } from './defaults';
-import { PROJECT, SETTINGS, loadTestSite, settingsLine, settingsWith } from './testSite';
+import { DEFAULT_SETTINGS } from './defaults.ts';
+import { PROJECT, SETTINGS, loadTestSite, settingsLine, settingsWith, wordingYaml } from './testSite.ts';
 
 const item = (details: string, text = 'Some text.') => `---\n${details}\n---\n\n${text}\n`;
 
@@ -85,6 +85,9 @@ describe('likely mistakes: pictures', () => {
     const [warning] = site.of('warning', 'settings.yml');
     expect(warning.line).toBe(settingsLine('photo:'));
     expect(warning.text).toContain('your photo is set to "me.jpg", but I couldn\'t find images/me.jpg');
+    // A missing photo is left out of the menu column, and the message says so.
+    expect(warning.text).toContain('No photo is shown for now.');
+    expect(warning.text).not.toContain('grey placeholder');
     expect(site.site.settings.photo).toEqual({ kind: 'placeholder', alt: 'No picture yet' });
   });
 });
@@ -176,6 +179,178 @@ describe('likely mistakes: spaces, tabs, colons and quotes', () => {
     expect(error.line).toBe(5);
     expect(error.text).toContain('the value starts with *');
     expect(error.text).toContain('summary: "*Great* project"');
+  });
+
+  it('keeps a # in the middle of a title, a summary, a tagline or a label', async () => {
+    const site = await loadTestSite({
+      'projects/a-project.md': item('title: Project #1 results\ntype: project\ndate: 2025\nsummary: We came in as team #12 of 40'),
+      'settings.yml': settingsWith('tagline:', 'tagline: Student #1 fan of proteins'),
+      'wording.yml': wordingYaml().replace(/^  back: .*$/m, '  back: Back to list #top'),
+    });
+    expect(site.of('error')).toEqual([]);
+    expect(site.of('warning')).toEqual([]);
+    const project = site.site.items.find((i) => i.slug === 'a-project')!;
+    expect(project.title).toBe('Project #1 results');
+    expect(project.summary).toBe('We came in as team #12 of 40');
+    expect(site.site.settings.tagline).toBe('Student #1 fan of proteins');
+    expect(site.site.wording.content.back).toBe('Back to list #top');
+  });
+
+  it('explains a value that starts with a # and has no quotes', async () => {
+    const site = await loadTestSite({
+      'projects/a-project.md': item('title: #1 in the track\ntype: project\ndate: 2025\nsummary: #winning'),
+      'wording.yml': wordingYaml().replace(/^  back: .*$/m, '  back: #Back'),
+    });
+    const [error] = site.of('error', 'projects/a-project.md');
+    expect(error.line).toBe(2);
+    expect(error.text).toContain('the value of "title" starts with a #');
+    expect(error.text).toContain('is read as a note, so nothing is left of it');
+    expect(error.text).toContain('title: "#1 in the track"');
+    const [summary] = site.of('warning', 'projects/a-project.md');
+    expect(summary.line).toBe(5);
+    expect(summary.text).toContain('summary: "#winning"');
+    const [label] = site.of('warning', 'wording.yml');
+    expect(label.text).toContain('back: "#Back"');
+    expect(label.text).toContain('I\'m using the built-in wording "Back"');
+    expect(site.site.wording.content.back).toBe('Back');
+  });
+
+  it('still reads a note after a value in quotes, and keeps # inside a web address', async () => {
+    const site = await loadTestSite({
+      'projects/a-project.md': item('title: "A project" # my favourite\ntype: project\ndate: 2025\nlinks:\n  Wiki: https://example.org/team#results'),
+    });
+    expect(site.of('error')).toEqual([]);
+    expect(site.of('warning')).toEqual([]);
+    const project = site.site.items[0];
+    expect(project.title).toBe('A project');
+    expect(project.links[0].href).toBe('https://example.org/team#results');
+  });
+
+  it('says so when a note is written after a value instead of on a line of its own', async () => {
+    const site = await loadTestSite({
+      'projects/a-project.md': item('title: A project # my favourite\ntype: project\ndate: 2025'),
+      'settings.yml': settingsWith('menu-width:', 'menu-width: 320 # a bit wider').replace('    name: iGEM', '    name: iGEM # competition'),
+      'wording.yml': wordingYaml().replace(/^  back: .*$/m, '  back: Back # the arrow'),
+    });
+    expect(site.of('error')).toEqual([]);
+    // The words are kept (a # inside a text is allowed) ...
+    expect(site.site.items[0].title).toBe('A project # my favourite');
+    expect(site.site.wording.content.back).toBe('Back # the arrow');
+    // ... and each place gets a message that says both ways out.
+    const [title] = site.of('warning', 'projects/a-project.md');
+    expect(title.line).toBe(2);
+    expect(title.text).toContain('the value of "title" is read as "A project # my favourite"');
+    expect(title.text).toContain('only a line that starts with # is a note');
+    expect(title.text).toContain('If "my favourite" was a note for yourself, move it to a line of its own that starts with #');
+    expect(title.text).toContain('put the whole value in double quotes');
+    const settings = site.of('warning', 'settings.yml');
+    const menuName = settings.find((m) => m.text.includes('"iGEM # competition"'))!;
+    expect(menuName.line).toBe(settingsLine('name: iGEM'));
+    expect(menuName.text).toContain('If "competition" was a note for yourself');
+    // A number with a note after it: first why, then what is used instead.
+    const width = settings.filter((m) => m.line === settingsLine('menu-width:'));
+    expect(width).toHaveLength(2);
+    expect(width[0].text).toContain('If "a bit wider" was a note for yourself');
+    expect(width[1].text).toContain('"menu-width" is "320 # a bit wider", but it has to be a whole number from 220 to 420');
+    expect(site.site.settings.layout.menuWidth).toBe(300);
+    const [label] = site.of('warning', 'wording.yml');
+    expect(label.text).toContain('the value of "back" is read as "Back # the arrow"');
+  });
+
+  it('says nothing about a # once the value is in quotes', async () => {
+    const site = await loadTestSite({
+      'projects/a-project.md': item('title: "Sample # 3 of the series"\ntype: project\ndate: 2025'),
+    });
+    expect(site.of('error')).toEqual([]);
+    expect(site.of('warning')).toEqual([]);
+    expect(site.site.items[0].title).toBe('Sample # 3 of the series');
+  });
+
+  it('names the label when a label has a colon in it', async () => {
+    const site = await loadTestSite({
+      'wording.yml': wordingYaml().replace(/^  back: .*$/m, '  back: Back: to the list'),
+    });
+    const [error] = site.of('error', 'wording.yml');
+    expect(error.text).toContain('the label "back" contains a colon followed by a space');
+    expect(error.text).toContain('back: "Back: to the list"');
+    expect(error.text).not.toContain('the back contains');
+  });
+
+  it('explains a label that starts with a bracket', async () => {
+    for (const typed of ['[Back]', '{back}']) {
+      const site = await loadTestSite({
+        'wording.yml': wordingYaml().replace(/^  back: .*$/m, `  back: ${typed}`),
+      });
+      expect(site.of('error')).toEqual([]);
+      const warnings = site.of('warning', 'wording.yml');
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0].text).toContain('the label "content: back" starts with');
+      expect(warnings[0].text).toContain(`starts with ${typed[0]} and has no quotes around it`);
+      expect(warnings[0].text).toContain(`back: "${typed}"`);
+      expect(warnings[0].text).toContain('I\'m using the built-in wording "Back"');
+      expect(warnings[0].text).not.toMatch(/mapping|sequence|scalar|flow|YAML/i);
+      expect(site.site.wording.content.back).toBe('Back');
+    }
+  });
+
+  it('explains a label that starts with a bracket and goes on as text', async () => {
+    const site = await loadTestSite({
+      'wording.yml': wordingYaml().replace(/^  browser-title: .*$/m, '  browser-title: {page} by {name}'),
+    });
+    const [error] = site.of('error', 'wording.yml');
+    expect(error.text).toContain('the value starts with {');
+    expect(error.text).toContain('browser-title: "{page} by {name}"');
+  });
+
+  it('points at the line that lost its spaces, not at the one after it', async () => {
+    const site = await loadTestSite({
+      'settings.yml': SETTINGS.replace('  GitHub: https://github.com/example\n', 'GitHub: https://github.com/example\n  Scholar: https://scholar.google.com/x\n'),
+    });
+    const [error] = site.of('error');
+    expect(site.of('error')).toHaveLength(1);
+    expect(error.file).toBe('settings.yml');
+    expect(error.line).toBe(settingsLine('GitHub:'));
+    expect(error.text).toContain('the line "GitHub: https://github.com/example" starts with no spaces');
+    expect(error.text).toContain('the lines above and below it start with 2 spaces');
+    expect(error.text).toContain('Put 2 spaces at the start of that line');
+  });
+
+  it('points at a menu line that lost its spaces', async () => {
+    const line = settingsLine('name: Research');
+    const site = await loadTestSite({ 'settings.yml': settingsWith('name: Research', 'name: Research') });
+    const [error] = site.of('error');
+    expect(error.line).toBe(line);
+    expect(error.text).toContain('the line "name: Research" starts with no spaces');
+    expect(error.text).toContain('Put 4 spaces at the start of that line');
+  });
+
+  it('explains a menu block that lost its dash', async () => {
+    const line = settingsLine('- section: igem');
+    const site = await loadTestSite({
+      'settings.yml': settingsWith('- section: igem', '    section: igem'),
+      'projects/an-igem.md': item('title: An iGEM year\ntype: igem\ndate: 2024'),
+    });
+    expect(site.of('error')).toEqual([]);
+    const warnings = site.of('warning', 'settings.yml');
+    expect(warnings.map((w) => w.line)).toEqual([line]);
+    expect(warnings[0].text).toContain('has a second "section" line, so two blocks have run together');
+    expect(warnings[0].text).toContain('A new block has to start with a dash');
+    expect(warnings[0].text).toContain('- section: igem');
+    // Both sections are still in the menu, under their own names.
+    const menu = site.site.settings.menu;
+    expect(menu.find((m) => m.id === 'publications')!.name).toBe('Publications');
+    expect(menu.find((m) => m.id === 'igem')).toMatchObject({ name: 'iGEM', visible: true });
+  });
+
+  it('explains two name lines in one menu block', async () => {
+    const line = settingsLine('name: Research');
+    const site = await loadTestSite({
+      'settings.yml': settingsWith('name: Research', '    name: Research\n    name: Science'),
+    });
+    const [warning] = site.of('warning', 'settings.yml');
+    expect(warning.line).toBe(line + 1);
+    expect(warning.text).toContain('this block of the menu has two "name" lines');
+    expect(site.site.settings.menu.find((m) => m.id === 'research')!.name).toBe('Science');
   });
 
   it('explains a line that lost its two spaces', async () => {
