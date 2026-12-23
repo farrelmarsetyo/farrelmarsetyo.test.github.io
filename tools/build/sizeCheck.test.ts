@@ -62,15 +62,15 @@ describe('the size check of the initial JavaScript', () => {
     expect(report.ok).toBe(false);
     expect(report.text).toContain('THE BUILD STOPPED');
     expect(report.text).toContain('10.0 KB over the limit');
-    // 12 KB of content, 198 KB of programme: the programme is what is too large.
+    // 12 KB of content, 198 KB of program: the program is what is too large.
     expect(report.text).toContain('About 12.0 KB of it is the text of my-site/');
     expect(report.text).toContain('The text of my-site/ is not what makes it too large');
     expect(report.text).toContain('a lazy import');
     expect(report.text).not.toMatch(/\bat .*\.ts:\d+/);
   });
 
-  it('says so when it is the content that has grown, and does not blame the programme', () => {
-    // 98 KB of programme and 224 KB of text: what a site with 150 long items measured.
+  it('says so when it is the content that has grown, and does not blame the program', () => {
+    // 98 KB of program and 224 KB of text: what a site with 150 long items measured.
     const total = 322 * 1024;
     const report = sizeReport({ files: [{ fileName: 'assets/main.js', gzipBytes: total }], totalGzipBytes: total, contentGzipBytes: 224 * 1024 });
     expect(report.ok).toBe(false);

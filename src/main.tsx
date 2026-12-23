@@ -3,9 +3,15 @@
 // how it looks, edit the files in my-site/.
 //
 // It picks up what the visitor's browser remembers (theme, column width),
-// starts following the address bar, and puts the App on the page. When the
-// page was prerendered (Milestone 5) the HTML is already there and React
-// only attaches to it.
+// starts following the address bar, and puts the App on the page.
+//
+// The build writes every page as HTML (tools/prerender/), so normally the
+// page is already there when this runs and React only attaches to it
+// ("hydrates"). Some files are written with nothing drawn in them: the
+// molecule viewer's pages (/view/1UBQ/) and 404.html, which a static host
+// sends for an address that has no file of its own (the viewer with any other
+// PDB id, a mistyped address). There the App is drawn here, from the address
+// in the address bar.
 import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { App } from './App';

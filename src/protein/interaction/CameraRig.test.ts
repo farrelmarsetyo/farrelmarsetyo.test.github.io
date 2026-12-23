@@ -27,6 +27,37 @@ function angle(r: CameraRig): number {
 }
 
 describe('CameraRig: fit', () => {
+  it('under reduced motion the camera never zooms by itself: it stays, or frames the chain anew in one step', () => {
+    const r = rig();
+    settle(r, 20, true);
+    // Another protein of a similar size (within what would not make a normal camera jump).
+    expect(r.update(DT, 17, false, true, true)).toBe(false);
+    expect(r.fitRadius).toBe(17);
+    const distance = r.distance;
+    // From here on every frame is the same picture.
+    for (let k = 0; k < 600; k++) {
+      expect(r.update(DT, 17, false, false, true)).toBe(false);
+      expect(r.distance).toBe(distance);
+    }
+    // A chain whose size only wobbles does not move the camera at all.
+    for (let k = 0; k < 600; k++) {
+      r.update(DT, 17 * (1 + 0.04 * Math.sin(k * 0.37)), false, false, true);
+      expect(r.distance).toBe(distance);
+    }
+    // A chain that grows well out of the frame (the visitor pressed "Play folding" and it unfolds) is
+    // reframed in steps, never by a glide: between two steps consecutive frames are identical.
+    let steps = 0;
+    let last = r.distance;
+    for (let k = 1; k <= 120; k++) {
+      expect(r.update(DT, 17 + (20 * k) / 120, false, false, true)).toBe(false);
+      if (r.distance !== last) steps++;
+      last = r.distance;
+    }
+    expect(steps).toBeGreaterThan(0);
+    expect(steps).toBeLessThan(12);
+    expect(r.fitRadius).toBeGreaterThan(0.9 * 37);
+  });
+
   it('frames the first size it is given at once, with the whole radius in view', () => {
     const r = rig();
     expect(r.fitRadius).toBe(20);

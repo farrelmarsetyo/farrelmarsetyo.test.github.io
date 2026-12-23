@@ -10,9 +10,10 @@
 // my-site/wording.yml (simulation-info; the sentences about estimated settings
 // and about a chain end the model leaves out are "about-estimated",
 // "about-end-left-out" and "about-ends-left-out" in the group viewer).
-// Do not: type a title, citation or DOI here. They are copied from the PDB
-// entries when the structures are built (npm run structures) and read from
-// there, so they cannot drift from the source.
+// Do not: type a title, citation or DOI here. They come from the PDB entries
+// when the structures are built (npm run structures; tools/structures/bundled.ts
+// holds them with their capitals put right, and checks them word for word
+// against the files), so they cannot drift from the source.
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { JSX, MouseEvent } from 'react';
 import { pages, proteinName, wording } from '../../content';

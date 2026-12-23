@@ -1,9 +1,32 @@
 // Small text helpers shared by the content loader.
 
-/** True when the text contains the word TODO (capitals, as a whole word). */
+/**
+ * True when the text contains the word TODO (capitals, as a whole word), or
+ * is nothing but that word in any letters ("todo", "Todo", "To do").
+ * Inside a sentence only the capitals count: "what to do next" is real text.
+ */
 export function hasTodo(text: string): boolean {
-  return /\bTODO\b/.test(text);
+  return /\bTODO\b/.test(text) || /^\s*to[ -]?do\s*[.:!]?\s*$/i.test(text);
 }
+
+/** True when the text is nothing but the word TODO (in any letters). */
+export function isOnlyTodo(text: string): boolean {
+  return /^\s*to[ -]?do\s*[.:!]?\s*$/i.test(text);
+}
+
+/**
+ * "To do: write this" or "todo (my role)": a text that starts like a
+ * placeholder, but only TODO in capitals keeps a text off the site. Callers
+ * warn about these. ("my todo list" in the middle of a sentence is real text.)
+ */
+export function looksLikeTodo(text: string): boolean {
+  if (hasTodo(text)) return false;
+  return /^\s*to[ -]?do\s*[:(\u2013\u2014-]/i.test(text);
+}
+
+/** What to say about a text that looksLikeTodo. */
+export const TODO_CAPITALS_HELP =
+  'If it is a placeholder for something you have not written yet, write TODO in capital letters: only that keeps it off the site.';
 
 /** Number of single-character edits (insert, delete, swap, replace) between two words. */
 export function editDistance(a: string, b: string): number {

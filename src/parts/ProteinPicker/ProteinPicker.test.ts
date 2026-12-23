@@ -12,6 +12,10 @@ describe('ProteinPicker on the server', () => {
     expect(html).toContain('aria-label="Villin headpiece 1YRF, 35 residues. Choose a protein"');
     expect(html).toContain('>Villin headpiece<');
     expect(html).toContain('>1YRF<');
+    // The words on the button, read as text, are the start of its spoken name (voice control looks for them).
+    const shown = /<button[^>]*>(.*?)<\/button>/.exec(html)![1].replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, '');
+    expect(shown).toBe('Villin headpiece 1YRF');
+    expect('Villin headpiece 1YRF, 35 residues. Choose a protein'.startsWith(shown)).toBe(true);
     // Closed: no list in the page.
     expect(html).not.toContain('role="listbox"');
     expect(html).toContain('protein-picker--up');

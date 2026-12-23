@@ -106,13 +106,30 @@ export function formatReport(
   return out.join('\n');
 }
 
+/**
+ * The headings of the report on the summary page of a publishing run.
+ * my-site/START-HERE.md tells Farrel to look for these words, and
+ * tools/build/publish-report.sh (which puts the verdict above this report)
+ * recognises the report by "## The site was not updated" on its first line
+ * and by "### Mistakes to fix". Change them in all three places or in none.
+ */
+export const SUMMARY_HEADINGS = {
+  ok: 'Content check',
+  failed: 'The site was not updated',
+  error: 'Mistakes to fix',
+  warning: 'Warnings',
+  note: 'Notes',
+  todo: 'Still to do',
+} as const;
+
 /** The same report as Markdown, for the summary page of a GitHub build. */
 export function formatMarkdownReport(messages: Message[], site?: SiteContent): string {
   const counts = countMessages(messages);
   const out: string[] = [
-    counts.error > 0 ? '## The site was not updated' : '## Content check',
+    `## ${counts.error > 0 ? SUMMARY_HEADINGS.failed : SUMMARY_HEADINGS.ok}`,
     '',
-    summaryLine(messages, site).replace(/^Summary: /, ''),
+    // On this page the list comes after the summary line, not before it.
+    summaryLine(messages, site).replace(/^Summary: /, '').replace('the mistakes above', 'the mistakes below'),
     '',
   ];
   const section = (title: string, level: MessageLevel) => {
@@ -122,10 +139,10 @@ export function formatMarkdownReport(messages: Message[], site?: SiteContent): s
     for (const m of list) out.push(`- **${where(m)}**: ${m.text.replace(/([<>|])/g, '\\$1')}`);
     out.push('');
   };
-  section('Mistakes to fix', 'error');
-  section('Warnings', 'warning');
-  section('Notes', 'note');
-  section('Still to do', 'todo');
+  section(SUMMARY_HEADINGS.error, 'error');
+  section(SUMMARY_HEADINGS.warning, 'warning');
+  section(SUMMARY_HEADINGS.note, 'note');
+  section(SUMMARY_HEADINGS.todo, 'todo');
   return out.join('\n');
 }
 

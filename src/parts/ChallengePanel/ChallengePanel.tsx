@@ -113,12 +113,13 @@ export function ChallengePanel({ variant = 'panel', disabled = false }: Challeng
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent}
-          aria-valuetext={fillWording(foldWording.readout.percentFolded, { percent })}
+          aria-valuetext={fillWording(foldWording.challenge.score, { percent })}
         >
           <div className="challenge-panel__fill" style={{ width: `${percent}%` }} />
           <div className="challenge-panel__goal" style={{ left: `${GOAL_PERCENT}%` }} />
         </div>
-        <span className="challenge-panel__percent">{fillWording(foldWording.readout.percentFolded, { percent })}</span>
+        {/* The game's own, steadied count: named "Score" so that it is not taken for the live "% folded" over the protein. */}
+        <span className="challenge-panel__percent">{fillWording(foldWording.challenge.score, { percent })}</span>
         {won ? null : <span className="challenge-panel__locked">{fillWording(foldWording.challenge.locked, { count: locked })}</span>}
         <span className="challenge-panel__goal-label">{fillWording(foldWording.challenge.goal, { percent: GOAL_PERCENT })}</span>
       </div>

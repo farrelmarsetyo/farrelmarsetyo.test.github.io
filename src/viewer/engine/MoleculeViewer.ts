@@ -34,8 +34,11 @@
  *    size, as long as the visitor has not zoomed or moved it themselves.
  *  - Two fingers zoom by exactly as much as they move apart (../pinch.ts);
  *    Mol*'s own pinch zoom is switched off.
- *  - Every colour comes from the site's theme (background, highlight, and the
- *    grey of the parts that are neither helix nor strand): none is set here.
+ *  - Every colour of the picture comes from the site's theme: the background,
+ *    the highlight, and the colours of chains, of helices and strands and of
+ *    the B-factor scale (setPalette; worked out in ../colour.ts). None is set
+ *    here. The one exception is chemistry's own code for atoms drawn one by
+ *    one (oxygen red, nitrogen blue); carbon takes the chain's colour.
  *
  * Every method that changes what is drawn returns a promise and they run one
  * after another, in the order they were called. Nothing is drawn while one of
@@ -56,6 +59,8 @@ import type { StateObjectRef, StateObjectSelector } from 'molstar/lib/mol-state'
 import { Mat3, Vec3 } from 'molstar/lib/mol-math/linear-algebra';
 import { Binding } from 'molstar/lib/mol-util/binding';
 import { Color } from 'molstar/lib/mol-util/color';
+import { samePalette } from '../colour';
+import type { StructurePalette } from '../colour';
 import { pullBackFor, pullBackForPoints, refitChoice } from '../fit';
 import type { FittedView, Size } from '../fit';
 import { pinchDistanceFactor } from '../pinch';
@@ -83,10 +88,10 @@ export interface MoleculeViewerOptions {
   /** Colour of the residue under the pointer, 0xRRGGBB. Default: Mol*'s own. */
   highlight?: number;
   /**
-   * Under "By secondary structure": the colour of the parts that are neither helix nor strand, 0xRRGGBB.
-   * Default: Mol*'s own, which is white and cannot be seen on a white page.
+   * The colours the structure is drawn in (see ../colour.ts, structurePalette).
+   * Default: Mol*'s own colours, which have nothing to do with the site's.
    */
-  coil?: number;
+  palette?: StructurePalette;
   /** True for people who asked their device for less motion: the camera jumps instead of gliding. */
   reducedMotion?: boolean;
   /** Called when the pointer moves onto another residue, or off the molecule (null). */
@@ -127,6 +132,25 @@ const DRAWING_MARGIN = 3;
 /** How strongly the residue under the pointer is tinted with the accent colour (0 to 1). */
 const HIGHLIGHT_STRENGTH = 0.6;
 
+/** The site's chain colours in the form Mol* takes a list of colours in. */
+function chainList(palette: StructurePalette) {
+  return { name: 'colors' as const, params: { list: { kind: 'set' as const, colors: palette.chains.map((rgb) => Color(rgb)) } } };
+}
+
+/** Atoms drawn one by one: carbon in its chain's colour (the other elements keep chemistry's usual colours). */
+function carbonByChain(palette: StructurePalette) {
+  return { name: 'chain-id' as const, params: { asymId: 'auth' as const, palette: chainList(palette) } };
+}
+
+/**
+ * "By B-factor": the site's scale from still to mobile. Mol* reads the list of this colouring from the
+ * high end down (its own list runs red-white-blue and it paints the most mobile parts red), so the
+ * list is handed over turned round: the stillest parts get the first colour of the palette's scale.
+ */
+function scaleList(palette: StructurePalette) {
+  return { kind: 'interpolate' as const, colors: [...palette.scale].reverse().map((rgb) => Color(rgb)) };
+}
+
 function abortError(): Error {
   return new DOMException('The load was cancelled.', 'AbortError');
 }
@@ -143,8 +167,8 @@ export class MoleculeViewer {
   private bFactorDomain: [number, number] = [0, 100];
   /** The direction that lays the structure along its longest side; "reset view" comes back to it (see homeRotation). */
   private lying: Mat3 = Mat3.identity();
-  /** Under "By secondary structure": the colour of the parts that are neither helix nor strand; null = Mol*'s own. */
-  private coil: number | null;
+  /** The colours the structure is drawn in; null = Mol*'s own. */
+  private palette: StructurePalette | null;
   /** Where a sample of the structure's atoms is (x, y, z of each, Å), to fit it beside the text in the corner. */
   private outline: Float32Array = new Float32Array(0);
   /** The part of the top left corner that text lies over, CSS px (see setCoveredCorner). */
@@ -169,7 +193,7 @@ export class MoleculeViewer {
     this.plugin = plugin;
     this.host = host;
     this.options = options;
-    this.coil = options.coil ?? null;
+    this.palette = options.palette ?? null;
   }
 
   /**
@@ -404,23 +428,55 @@ export class MoleculeViewer {
     const simplified = this.detail === 'simplified';
     const type = simplified ? 'cartoon' : MOLSTAR_REPRESENTATION[this.representation];
     const typeParams = simplified ? { quality: 'lowest' as const, visuals: ['polymer-trace' as const] } : {};
-    if (this.colouring === 'b-factor') return { type, typeParams, color: 'uncertainty' as const, colorParams: { domain: this.bFactorDomain } };
-    // Atoms drawn one by one keep their element colours (oxygen red, nitrogen blue); carbon takes the chain's colour.
-    if (this.colouring === 'chain' && this.representation === 'ball-and-stick') return { type, typeParams, color: 'element-symbol' as const };
-    if (this.colouring === 'secondary-structure' && this.coil !== null) {
-      // The usual colours for helices and strands, with one change: the parts that are neither (coil) are drawn
-      // in the site's own grey (--muted) instead of white, which cannot be seen on the white page of the light theme.
-      const colors = { name: 'custom' as const, params: { ...SecondaryStructureColors, coil: Color(this.coil) } };
-      return { type, typeParams, color: 'secondary-structure' as const, colorParams: { colors } };
+    const palette = this.palette;
+    if (this.colouring === 'b-factor') {
+      return palette === null
+        ? { type, typeParams, color: 'uncertainty' as const, colorParams: { domain: this.bFactorDomain } }
+        : { type, typeParams, color: 'uncertainty' as const, colorParams: { domain: this.bFactorDomain, list: scaleList(palette) } };
     }
+    // Atoms drawn one by one keep their element colours (oxygen red, nitrogen blue); carbon takes the chain's colour.
+    if (this.colouring === 'chain' && this.representation === 'ball-and-stick') {
+      return palette === null
+        ? { type, typeParams, color: 'element-symbol' as const }
+        : { type, typeParams, color: 'element-symbol' as const, colorParams: { carbonColor: carbonByChain(palette) } };
+    }
+    if (this.colouring === 'secondary-structure' && palette !== null) {
+      // Helices in the site's accent; strands and everything else in two greys made from its text colour,
+      // chosen in ../colour.ts so that the helices stand out in either theme. (Mol*'s own coil colour is
+      // white, which cannot be seen on the white page of the light theme.)
+      const { helix, strand, coil, other } = palette;
+      const params = {
+        ...SecondaryStructureColors,
+        alphaHelix: Color(helix),
+        threeTenHelix: Color(helix),
+        piHelix: Color(helix),
+        betaStrand: Color(strand),
+        betaTurn: Color(coil),
+        bend: Color(coil),
+        turn: Color(coil),
+        coil: Color(coil),
+        dna: Color(other),
+        rna: Color(other),
+        carbohydrate: Color(other),
+      };
+      return { type, typeParams, color: 'secondary-structure' as const, colorParams: { colors: { name: 'custom' as const, params } } };
+    }
+    // "By chain": one colour of the site's palette per chain, in turn.
+    if (this.colouring === 'chain' && palette !== null) return { type, typeParams, color: 'chain-id' as const, colorParams: { palette: chainList(palette) } };
     return { type, typeParams, color: MOLSTAR_COLOUR[this.colouring] };
   }
 
   private heteroProps() {
     // Ligands keep the familiar element colours (carbon takes the chain's colour), except under B-factor colouring.
-    return this.colouring === 'b-factor'
-      ? { type: 'ball-and-stick' as const, color: 'uncertainty' as const, colorParams: { domain: this.bFactorDomain } }
-      : { type: 'ball-and-stick' as const, color: 'element-symbol' as const };
+    const palette = this.palette;
+    if (this.colouring === 'b-factor') {
+      return palette === null
+        ? { type: 'ball-and-stick' as const, color: 'uncertainty' as const, colorParams: { domain: this.bFactorDomain } }
+        : { type: 'ball-and-stick' as const, color: 'uncertainty' as const, colorParams: { domain: this.bFactorDomain, list: scaleList(palette) } };
+    }
+    return palette === null
+      ? { type: 'ball-and-stick' as const, color: 'element-symbol' as const }
+      : { type: 'ball-and-stick' as const, color: 'element-symbol' as const, colorParams: { carbonColor: carbonByChain(palette) } };
   }
 
   private async redraw(): Promise<void> {
@@ -616,14 +672,14 @@ export class MoleculeViewer {
   }
 
   /**
-   * Under "By secondary structure": the colour of the parts that are neither helix nor strand, 0xRRGGBB.
-   * Call again whenever the site's theme changes; a structure that is coloured that way is redrawn.
+   * The colours the structure is drawn in (../colour.ts, structurePalette).
+   * Call again whenever the site's theme changes; the structure is redrawn if the colours really changed.
    */
-  setCoilColour(rgb: number): Promise<void> {
+  setPalette(palette: StructurePalette): Promise<void> {
     return this.enqueue(async () => {
-      if (this.coil === rgb) return;
-      this.coil = rgb;
-      if (this.colouring === 'secondary-structure') await this.redraw();
+      if (samePalette(this.palette, palette)) return;
+      this.palette = palette;
+      await this.redraw();
     });
   }
 

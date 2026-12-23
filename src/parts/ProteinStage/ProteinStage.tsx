@@ -1,8 +1,12 @@
 // ProteinStage: the area where the protein is drawn (the middle of the site).
 // It reserves the space, shows a short message while the 3D code loads, and
 // then hands the space to the live view. It also holds the text a screen
-// reader reads for the canvas. In a browser that cannot show the live view
+// reader reads for the canvas: what it shows, what the chain is doing now
+// (taken from the readout), and the keys that work on it. The line about the
+// keys is also shown at the bottom of the area while the keyboard is on the
+// protein, so that people who see the screen learn them too. In a browser that cannot show the live view
 // (no WebGL) it shows a still drawing of the folded protein and says why.
+// In a browser with JavaScript switched off it says that in one sentence.
 // While the molecule viewer is shown instead (View mode) this part stays on
 // the page, canvas included, but hidden: nothing is drawn and the simulation
 // waits, exactly where it was, until Fold mode returns.
@@ -17,10 +21,12 @@ import { proteinName } from '../../content';
 import { fillWording, foldWording } from '../../content/foldWording';
 import type { FoldStage } from '../../protein';
 import { loadBundledModel } from '../../simulation/data';
+import type { GoModel } from '../../simulation/types';
 import { proteinCommands, proteinStore } from '../../state/proteinStore';
 import { useProteinStore } from '../../state/useProteinStore';
-import { StaticProtein } from '../StaticProtein/StaticProtein';
-import type { StaticProteinModel } from '../StaticProtein/staticProteinPicture';
+import { webglMissing } from '../../state/webgl';
+import { FOLD_PERCENT_ID, FOLD_PHASE_ID } from '../FoldReadout/FoldReadout';
+import type { StaticProtein } from '../StaticProtein/StaticProtein';
 import './ProteinStage.css';
 
 // One stage for the whole visit. It is created the first time the part appears
@@ -52,7 +58,9 @@ export function configureProteinStage(options: ProteinStageTestOptions): void {
 }
 
 function loadStage(): Promise<FoldStage | null> {
-  if (testOptions.withoutWebgl) {
+  // Asked before the 3D code is fetched: a browser that cannot draw it gets the still drawing straight
+  // away and never downloads the folding view it could not use.
+  if (testOptions.withoutWebgl || webglMissing('webgl2')) {
     proteinStore.setState(STILL_DRAWING);
     return Promise.resolve(null);
   }
@@ -141,14 +149,26 @@ export function peekProteinStage(): FoldStage | null {
   return stage;
 }
 
+/** An area this much taller than wide gets the molecule standing upright, as the live view does. */
+const UPRIGHT_FROM = 1.15;
+
+interface StillParts {
+  model: GoModel;
+  /** The part that draws it. Fetched only here: a browser with WebGL never needs it. */
+  Drawing: typeof StaticProtein;
+}
+
 /** The still drawing of the chosen protein, for a browser without WebGL. */
 function StillDrawing({ proteinId }: { proteinId: string }): JSX.Element {
-  const [model, setModel] = useState<(StaticProteinModel & { id: string; name: string }) | null>(null);
+  const [parts, setParts] = useState<StillParts | null>(null);
+  const [upright, setUpright] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     let cancelled = false;
-    loadBundledModel(proteinId).then(
-      (loaded) => {
-        if (!cancelled) setModel(loaded);
+    Promise.all([loadBundledModel(proteinId), import('../StaticProtein/StaticProtein')]).then(
+      ([model, module]) => {
+        if (!cancelled) setParts({ model, Drawing: module.StaticProtein });
       },
       () => {
         // Offline: the sentence under the drawing still says what is going on.
@@ -158,10 +178,26 @@ function StillDrawing({ proteinId }: { proteinId: string }): JSX.Element {
       cancelled = true;
     };
   }, [proteinId]);
+
+  // The molecule's long side follows the area's: across on a wide screen, upright on a phone.
+  useEffect(() => {
+    const element = box.current;
+    if (!element || typeof ResizeObserver === 'undefined') return undefined;
+    const measure = (): void => setUpright(element.clientHeight > UPRIGHT_FROM * element.clientWidth);
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className="protein-stage__still">
-      {model && model.id === proteinId ? (
-        <StaticProtein model={model} label={fillWording(foldWording.stage.pictureLabel, { name: proteinName(model.id, model.name), n: model.n })} />
+    <div className="protein-stage__still" ref={box}>
+      {parts && parts.model.id === proteinId ? (
+        <parts.Drawing
+          model={parts.model}
+          longSide={upright ? 'y' : 'x'}
+          label={fillWording(foldWording.stage.pictureLabel, { name: proteinName(parts.model.id, parts.model.name), n: parts.model.n })}
+        />
       ) : null}
     </div>
   );
@@ -169,7 +205,10 @@ function StillDrawing({ proteinId }: { proteinId: string }): JSX.Element {
 
 export function ProteinStage(): JSX.Element {
   const hostRef = useRef<HTMLDivElement>(null);
-  const descriptionId = useId();
+  const aboutId = useId();
+  const helpId = useId();
+  // Read in this order after the canvas's name: what it is, what the chain is doing now, the keys.
+  const descriptionId = `${aboutId} ${FOLD_PHASE_ID} ${FOLD_PERCENT_ID} ${helpId}`;
   const capability = useProteinStore((s) => s.capability);
   const phase = useProteinStore((s) => s.phase);
   const error = useProteinStore((s) => s.error);
@@ -179,6 +218,16 @@ export function ProteinStage(): JSX.Element {
 
   // Fold mode is what the middle shows (not the molecule viewer).
   const foldShown = useProteinStore((s) => s.mode === 'fold');
+
+  // The residue chosen with [ and ] is named next to it on screen; this says the same to a screen
+  // reader. Only while the keyboard is on the protein: a pointer passing over residues says nothing.
+  const hovered = useProteinStore((s) => s.hovered);
+  const [chosen, setChosen] = useState('');
+  useEffect(() => {
+    const canvas = hostRef.current?.querySelector('canvas');
+    const byKeyboard = hovered !== null && canvas != null && document.activeElement === canvas && canvas.matches(':focus-visible');
+    setChosen(byKeyboard ? fillWording(foldWording.stage.residue, { name: hovered.name, number: hovered.number }) : '');
+  }, [hovered]);
 
   useEffect(() => {
     // People who asked their device for less motion get the folded protein, still, and a button.
@@ -224,15 +273,30 @@ export function ProteinStage(): JSX.Element {
       <div className="protein-stage__view" ref={hostRef} />
       {still ? <StillDrawing proteinId={proteinId} /> : null}
       {still ? null : (
-        <p className="protein-stage__description" id={descriptionId}>
-          {protein ? fillWording(foldWording.stage.description, { name: protein.name, n: protein.n }) : null} {foldWording.stage.keyboardHelp}
-        </p>
+        <>
+          <p className="protein-stage__description" id={aboutId}>
+            {protein ? fillWording(foldWording.stage.description, { name: protein.name, n: protein.n }) : null}
+          </p>
+          {/* Shown while the keyboard is on the canvas (see ProteinStage.css); always there for screen readers. */}
+          <p className="protein-stage__help" id={helpId}>
+            {foldWording.stage.keyboardHelp}
+          </p>
+          <p className="visually-hidden" role="status" data-testid="chosen-residue">
+            {chosen}
+          </p>
+        </>
       )}
       {message ? (
         <p className={`protein-stage__message${still ? ' protein-stage__message--below' : ''}`} role="status">
           {message}
         </p>
       ) : null}
+      {/* For a browser with JavaScript switched off: there the page stays as the build wrote it, and this
+          sentence takes the place of "Loading the protein…" (see ProteinStage.css). A browser with
+          JavaScript never shows what is inside <noscript>. */}
+      <noscript>
+        <p className="protein-stage__message protein-stage__noscript">{foldWording.stage.noScript}</p>
+      </noscript>
       {phase === 'still' && !still ? (
         <button className="protein-stage__play" type="button" onClick={play}>
           {foldWording.stage.playFolding}

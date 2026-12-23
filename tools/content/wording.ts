@@ -10,7 +10,7 @@ import type { Wording } from './defaults.ts';
 import type { Message } from './messages.ts';
 import { MessageList } from './messages.ts';
 import { camelToKebab, didYouMean, hasTodo, kebabToCamel } from './text.ts';
-import { hashHelp, readYaml, trailingNoteHelp, trailingNotes } from './yamlRead.ts';
+import { curlyQuoted, curlyQuotesHelp, hashHelp, readYaml, trailingNoteHelp, trailingNotes } from './yamlRead.ts';
 
 export const WORDING_FILE = 'wording.yml';
 
@@ -53,6 +53,7 @@ export function readWording(source: string | null, messages: Message[]): Wording
 
   // "back: Back # the arrow button": the note would be shown as part of the label.
   for (const found of trailingNotes(parsed.root)) msgs.warning(trailingNoteHelp(found), found.line);
+  for (const found of curlyQuoted(parsed.root)) msgs.warning(curlyQuotesHelp(found), found.line);
 
   const sourceLines = source.split(/\r?\n/);
   const groupNames = Object.keys(defaults).map(camelToKebab);

@@ -7,10 +7,11 @@
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { SECTION_IDS, SECTION_OF_TYPE } from '../../src/content/types.ts';
+import { ITEM_TYPES, SECTION_IDS, SECTION_OF_TYPE } from '../../src/content/types.ts';
 import { parsePdbId } from '../../src/viewer/pdbId.ts';
 import type {
   AboutPage,
+  ItemType,
   MenuSection,
   SectionId,
   SiteContent,
@@ -18,17 +19,19 @@ import type {
   SiteItem,
   SitePage,
 } from '../../src/content/types.ts';
+import { addressMismatch } from '../prerender/address.ts';
 import type { Wording } from './defaults.ts';
 import { ImageStore } from './images.ts';
 import type { Asset } from './images.ts';
 import { PAGE_FIELDS, knownEntries, readDetails, readItem, splitFile, textField } from './items.ts';
 import type { DraftItem } from './items.ts';
-import { imagesIn, renderInlineText, renderMarkdown } from './markdown.ts';
+import { imagesIn, renderInlineText, renderMarkdown, settleLinks } from './markdown.ts';
 import type { Message } from './messages.ts';
 import { MessageList } from './messages.ts';
 import { SETTINGS_FILE, readSettings } from './settings.ts';
-import { closest } from './text.ts';
+import { TODO_CAPITALS_HELP, closest, hasTodo } from './text.ts';
 import { WORDING_FILE, readWording } from './wording.ts';
+import { readYaml } from './yamlRead.ts';
 import type { YEntry } from './yamlRead.ts';
 
 export type { Asset } from './images.ts';
@@ -36,6 +39,20 @@ export type { Message, MessageLevel } from './messages.ts';
 
 /** The folders that hold one file per item. */
 export const CONTENT_FOLDERS = ['projects', 'publications', 'talks-and-awards'] as const;
+
+/** The folder each type of item is usually kept in. */
+const FOLDER_OF_TYPE: Record<ItemType, (typeof CONTENT_FOLDERS)[number]> = {
+  project: 'projects',
+  igem: 'projects',
+  publication: 'publications',
+  talk: 'talks-and-awards',
+  award: 'talks-and-awards',
+};
+const TYPES_OF_FOLDER: Record<(typeof CONTENT_FOLDERS)[number], ItemType[]> = {
+  projects: ['project', 'igem'],
+  publications: ['publication'],
+  'talks-and-awards': ['talk', 'award'],
+};
 
 /** The three pages, by file name in my-site/pages (without .md). */
 const PAGE_NAMES = ['about', 'contact', 'about-this-simulation'] as const;
@@ -51,6 +68,12 @@ export interface LoadOptions {
   base?: string;
   /** Where resized pictures are kept between builds. */
   cacheDir?: string;
+  /**
+   * The address GitHub publishes the site at, when the build runs there (the
+   * environment variable SITE_ADDRESS, see tools/prerender/address.ts). A
+   * "site-address" in settings.yml that says something else gets a warning.
+   */
+  publishedAddress?: string | null;
 }
 
 export interface LoadResult {
@@ -98,9 +121,16 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
   /** How a link to another website is marked inside running text. */
   const external = { sign: wording.signs.external, spoken: wording.accessibility.externalLink };
   /** Links to other pages of this site found in the texts: checked once the pages are known. */
-  const siteLinks: { file: string; line?: number; href: string }[] = [];
+  const siteLinks: { file: string; line?: number; href: string; key: string }[] = [];
   /** Links that are not a complete address ("igem-2025", "../about/"): explained once the pages are known. */
-  const relativeLinks: { file: string; line?: number; href: string }[] = [];
+  const relativeLinks: { file: string; line?: number; href: string; key: string }[] = [];
+  /**
+   * What becomes of a link in a text that the build knows is wrong, by its key
+   * (see settleLinks in markdown.ts): the address that was plainly meant, or
+   * null when there is none, and then the words are shown without a link.
+   * A dead link is never published; the warning says which of the two happened.
+   */
+  const linkFixes = new Map<string, string | null>();
   const images = new ImageStore(join(dir, 'images'), cacheDir, base);
   const assets: Asset[] = fileNames.map((name) => ({
     from: join(dir, 'files', name),
@@ -132,14 +162,41 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
       );
     }
     const rendered = renderMarkdown(body, { firstLine, headingIds, base, images: found, fileExists, external });
-    for (const link of rendered.siteLinks) siteLinks.push({ file: msgs.file, line: link.line, href: link.href });
-    for (const link of rendered.relativeLinks) relativeLinks.push({ file: msgs.file, line: link.line, href: link.href });
+    for (const link of rendered.siteLinks) siteLinks.push({ file: msgs.file, ...link });
+    for (const link of rendered.relativeLinks) relativeLinks.push({ file: msgs.file, ...link });
     for (const anchor of rendered.missingAnchors) {
       const guess = closest(anchor.hash, anchor.known);
       msgs.warning(
         `the text links to "#${anchor.hash}", but this text has no heading that gives "#${anchor.hash}", so the link does nothing.${guess ? ` Did you mean "#${guess}"?` : ''} The part after # is the heading in small letters with hyphens for spaces${anchor.known.length > 0 ? ` (now: ${anchor.known.map((a) => `#${a}`).join(', ')})` : ''}. To link to a heading of the About page from elsewhere, write /about/#heading.`,
         anchor.line,
       );
+    }
+    for (const slip of rendered.slips) {
+      if (slip.kind === 'heading') {
+        const signs = /^#+/.exec(slip.text)?.[0] ?? '##';
+        msgs.warning(
+          `the line "${slip.text}" looks like a heading, but there is no space after the ${signs} signs, so it is shown as plain text with the signs in front. Write it like this: ${signs} ${slip.text.slice(signs.length)}`,
+          slip.line,
+        );
+      } else if (slip.kind === 'todo') {
+        msgs.warning(`a paragraph starts "${slip.text}" and is shown on the site as written. ${TODO_CAPITALS_HELP}`, slip.line);
+      } else {
+        const picture = slip.text.startsWith('!');
+        const target = /\(([^)]*)\)$/.exec(slip.text)?.[1].trim() ?? '';
+        msgs.warning(
+          `I can't read ${picture ? 'the picture' : 'the link'} ${slip.text} so it is shown on the page as typed, brackets and all. ` +
+            (/\s/.test(target)
+              ? `What is in the round brackets can't contain spaces. ${
+                  /^(?:\.?\/)?files\//.test(target)
+                    ? 'Rename the file in the files folder so its name has no spaces (for example with hyphens), and write the new name here.'
+                    : picture
+                      ? 'Write only the name of a picture in the images folder there.'
+                      : 'Write one address there: a full address starting with https://, a page of this site like /about/, or files/name.pdf.'
+                }`
+              : `Check the brackets: ${picture ? '![what it shows](picture-name.jpg)' : '[words to click](https://example.org)'}`),
+          slip.line,
+        );
+      }
     }
     for (const dropped of rendered.dropped) {
       msgs.todo(
@@ -150,8 +207,9 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
     }
     for (const missing of rendered.missingFiles) {
       const guess = closest(missing.name, fileNames);
+      linkFixes.set(missing.key, null);
       msgs.warning(
-        `the text links to files/${missing.name}, but there is no such file in the files folder.${guess ? ` Did you mean "files/${guess}"?` : ''} Upload it there, or check the spelling including capital letters.`,
+        `the text links to files/${missing.name}, but there is no such file in the files folder, so the words are shown without a link for now.${guess ? ` Did you mean "files/${guess}"?` : ''} Upload it there, or check the spelling including capital letters.`,
         missing.line,
       );
     }
@@ -171,8 +229,10 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
       const file = `${folder}/${name}`;
       const msgs = new MessageList(messages, file);
       if (!/\.md$/i.test(name)) {
+        // "my-project.md.txt" and "my-project.txt" both become "my-project.md".
+        const wanted = `${name.replace(/\.[^.]*$/, '').replace(/\.md$/i, '')}.md`;
         msgs.warning(
-          `this file is ignored because its name doesn't end in .md. If it is meant to be an item, rename it to ${name.replace(/\.[^.]*$/, '')}.md`,
+          `this file is ignored because its name doesn't end in .md, so it is not on the site. If it is meant to be an item, rename it to ${wanted}  (open the file, press the pencil, change the name in the box above the text, then "Commit changes").`,
         );
         continue;
       }
@@ -209,8 +269,16 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
 
       const source = readFileSync(join(dir, folder, name), 'utf8');
       const result = readItem(file, slug, source, msgs, { wording, base, fileExists, fileNames });
-      if (result.state === 'ready') drafts.push(result.item);
-      else if (result.state === 'hidden') hiddenFiles.add(file);
+      if (result.state === 'ready') {
+        drafts.push(result.item);
+        // The type decides the menu section, not the folder. Say so when the two disagree.
+        const usual = FOLDER_OF_TYPE[result.item.type];
+        if (usual !== folder) {
+          msgs.note(
+            `this file is in the ${folder} folder, but it says "type: ${result.item.type}", and the type decides: it is shown under "${settings.menu.find((m) => m.id === SECTION_OF_TYPE[result.item.type])?.name ?? SECTION_OF_TYPE[result.item.type]}". If that is not what you meant, change the type (the ${folder} folder usually holds: ${TYPES_OF_FOLDER[folder].join(', ')}).`,
+          );
+        }
+      } else if (result.state === 'hidden') hiddenFiles.add(file);
       else brokenFiles.add(file);
     }
   }
@@ -222,6 +290,23 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
         `this is a folder inside ${folder}, and I only read the files directly in ${folder}. Nothing in it is on the site. Move its .md files up into ${folder}.`,
       );
     }
+  }
+  // A template that was filled in where it is, instead of being copied first.
+  for (const name of listFiles(join(dir, '_templates'))) {
+    if (!/\.md$/i.test(name)) continue;
+    const split = splitFile(readFileSync(join(dir, '_templates', name), 'utf8'));
+    if (!split.ok) continue;
+    const top = readYaml(split.details, split.detailsFirstLine);
+    if (!top.ok || top.root === null || top.root.kind !== 'map') continue;
+    const title = top.root.entries.find((e) => e.key === 'title');
+    const type = top.root.entries.find((e) => e.key === 'type');
+    if (!title || title.value.kind !== 'text' || title.value.value === '' || hasTodo(title.value.value)) continue;
+    const typed = type && type.value.kind === 'text' ? type.value.value.toLowerCase() : '';
+    const home = (ITEM_TYPES as readonly string[]).includes(typed) ? FOLDER_OF_TYPE[typed as ItemType] : 'projects';
+    new MessageList(messages, `_templates/${name}`).warning(
+      `this template has been filled in (its title is "${title.value.value}"), but the files in _templates are only blank examples and are never shown on the site. Copy everything in it into a new file in the ${home} folder, then put TODO back as the title here.`,
+      title.line,
+    );
   }
   for (const folder of listFolders(dir)) {
     if (KNOWN_FOLDERS.includes(folder)) continue;
@@ -350,6 +435,9 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
   // ---- photo and CV --------------------------------------------------------
 
   const settingsMsgs = new MessageList(messages, SETTINGS_FILE);
+  // A wrong "site-address" breaks every link preview and search result, and nothing on the site shows it.
+  const wrongAddress = addressMismatch(settings.siteAddress, options.publishedAddress);
+  if (wrongAddress) settingsMsgs.warning(wrongAddress.text, settings.siteAddressLine);
   const photo = settings.photo
     ? await images.get({
         name: settings.photo.name,
@@ -366,14 +454,35 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
   const cvFiles = fileNames.filter((n) => /^cv\.[a-z0-9]+$/i.test(n));
   const cvName = cvFiles.find((n) => /\.pdf$/i.test(n)) ?? cvFiles[0];
   const cv = cvName ? { url: `${base}files/${encodeURI(cvName)}`, fileName: cvName } : null;
+  const cvButton = wording.content.downloadCv;
   if (!cv) {
-    // A CV that was uploaded under another name is the likely reason: point at it.
-    const likely = fileNames.find((n) => /\.pdf$/i.test(n) && /(^|[^a-z])(cv|resume|curriculum)/i.test(n));
+    // A CV that was uploaded under another name, or into another folder, is the likely reason: point at it.
+    const looksLikeCv = (n: string) => /\.(pdf|docx?|odt|rtf)$/i.test(n) && /(^|[^a-z])(cv|resume|curriculum)/i.test(n);
+    const likely = fileNames.find((n) => looksLikeCv(n) && /\.pdf$/i.test(n)) ?? fileNames.find(looksLikeCv);
+    const elsewhere = [
+      ...listFiles(dir).map((n) => n),
+      ...listFiles(join(dir, 'images')).map((n) => `images/${n}`),
+      ...listFiles(join(dir, 'pages')).map((n) => `pages/${n}`),
+    ].find((path) => looksLikeCv(path.split('/').pop() ?? ''));
+    const renameHow = 'open it on github.com, press the pencil, change the name in the box above, then "Commit changes"';
     new MessageList(messages, 'files/').todo(
       'cv',
-      likely
-        ? `there is no CV yet, so the "Download CV" button is hidden. I found files/${likely}: if that is your CV, rename it to cv.pdf (exactly, in small letters).`
-        : 'there is no CV yet, so the "Download CV" button is hidden. Upload a file called cv.pdf to the files folder.',
+      likely && /\.pdf$/i.test(likely)
+        ? `there is no CV yet, so the "${cvButton}" button is hidden. I found files/${likely}: if that is your CV, rename it to cv.pdf (${renameHow}).`
+        : likely
+          ? `there is no CV yet, so the "${cvButton}" button is hidden. I found files/${likely}: if that is your CV, save it as a PDF on your computer, name the PDF cv.pdf and upload it to the files folder.`
+          : elsewhere
+            ? `there is no CV yet, so the "${cvButton}" button is hidden. I found ${elsewhere}, but the CV has to be in the files folder: upload it there as cv.pdf.`
+            : `there is no CV yet, so the "${cvButton}" button is hidden. Upload a file called cv.pdf to the files folder.`,
+    );
+  } else if (!/\.pdf$/i.test(cv.fileName)) {
+    new MessageList(messages, `files/${cv.fileName}`).warning(
+      `the "${cvButton}" button hands out this file, which is not a PDF. Many phones and browsers cannot open it. Save your CV as a PDF, name it cv.pdf and upload it to the files folder; then delete this file.`,
+    );
+  } else if (cvFiles.length > 1) {
+    const others = cvFiles.filter((n) => n !== cv.fileName);
+    new MessageList(messages, 'files/').note(
+      `there is more than one CV in the files folder. The "${cvButton}" button uses ${cv.fileName}; ${others.join(', ')} ${others.length === 1 ? 'is' : 'are'} not linked. Delete what you no longer need.`,
     );
   }
 
@@ -487,8 +596,8 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
   // up as "page not found" for a visitor.
 
   const bio = settings.bio === '' ? { html: '', siteLinks: [], relativeLinks: [] } : renderInlineText(settings.bio, base, external);
-  for (const href of bio.siteLinks) siteLinks.push({ file: SETTINGS_FILE, line: settings.bioLine, href });
-  for (const href of bio.relativeLinks) relativeLinks.push({ file: SETTINGS_FILE, line: settings.bioLine, href });
+  for (const link of bio.siteLinks) siteLinks.push({ file: SETTINGS_FILE, line: settings.bioLine, ...link });
+  for (const link of bio.relativeLinks) relativeLinks.push({ file: SETTINGS_FILE, line: settings.bioLine, ...link });
   const knownPaths = new Map<string, string[]>();
   knownPaths.set('/', []);
   for (const section of menu) {
@@ -525,10 +634,12 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
     if (anchors === undefined) {
       const guess = closest(path, [...knownPaths.keys()]);
       const hiddenItem = items.find((i) => i.path === path);
+      // It would lead to "page not found": the words stay, the link goes.
+      linkFixes.set(link.key, null);
       msgs.warning(
         hiddenItem
-          ? `the text links to ${link.href}, but that item's menu section "${sectionName(hiddenItem.section)}" is not shown, so the link leads to "page not found".`
-          : `the text links to ${link.href}, but there is no such page on this site, so the link leads to "page not found".${guess ? ` Did you mean "${guess === '/' ? '/' : `${guess}/`}"?` : ''} The address of an item is its menu section and its file name, like /igem/igem-2025/.`,
+          ? `the text links to ${link.href}, but that item's menu section "${sectionName(hiddenItem.section)}" is not shown, so the link would lead to "page not found". The words are shown without a link for now.`
+          : `the text links to ${link.href}, but there is no such page on this site, so the link would lead to "page not found". The words are shown without a link for now.${guess ? ` Did you mean "${guess === '/' ? '/' : `${guess}/`}"?` : ''} The address of an item is its menu section and its file name, like /igem/igem-2025/.`,
         link.line,
       );
     } else if (hash !== '' && path === '/about' && !anchors.includes(decodeURIComponent(hash))) {
@@ -552,14 +663,27 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
     // What was probably meant: a page whose address ends in the same name, or a file of that name.
     const name = typed.split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop()?.replace(/\.(md|markdown|html?)$/i, '') ?? '';
     const paths = [...knownPaths.keys()].filter((path) => path !== '/');
-    const page = name === '' ? undefined : (paths.find((path) => path.split('/').pop() === name) ?? closest(`/${name}`, paths) ?? undefined);
-    const file = fileNames.find((fileName) => fileName === typed) ?? (page ? undefined : (closest(typed, fileNames) ?? undefined));
+    const sameName = name === '' ? [] : paths.filter((path) => path.split('/').pop() === name);
+    const page = name === '' ? undefined : (sameName[0] ?? closest(`/${name}`, paths) ?? undefined);
+    const sameFile = fileNames.find((fileName) => fileName === typed);
+    const file = sameFile ?? (page ? undefined : (closest(typed, fileNames) ?? undefined));
     const guess = file ? ` Did you mean "files/${file}"?` : page ? ` Did you mean "${page}/"?` : '';
+    // Plainly meant: a file with exactly that name, or the one page whose address ends in exactly that name.
+    const meant = sameFile !== undefined ? `files/${sameFile}` : sameName.length === 1 && sameFile === undefined ? `${sameName[0]}/` : null;
+    linkFixes.set(link.key, meant === null ? null : meant.startsWith('files/') ? `${base}files/${encodeURI(meant.slice(6))}` : `${base.replace(/\/+$/, '')}${meant}`);
     new MessageList(messages, link.file).warning(
-      `the text links to "${typed}", which is not a complete address, so the link would lead to "page not found".${guess} For a page of this site, write its address from the top, starting with / (like /igem/igem-2025/). For another website, write the full address starting with https://. For a file in the files folder, write files/name.pdf.`,
+      meant !== null
+        ? `the text links to "${typed}", which is not a complete address. I'm using "${meant}" for it, because that is the only ${meant.startsWith('files/') ? 'file' : 'page'} with that name. To make this message go away, write ${meant} in the link yourself.`
+        : `the text links to "${typed}", which is not a complete address, so the link would lead to "page not found". The words are shown without a link for now.${guess} For a page of this site, write its address from the top, starting with / (like /igem/igem-2025/). For another website, write the full address starting with https://. For a file in the files folder, write files/name.pdf.`,
       link.line,
     );
   }
+
+  // Now that every link has been judged: give each its final form in the texts.
+  const settle = (html: string): string => settleLinks(html, (key) => linkFixes.get(key));
+  for (const item of items) item.html = settle(item.html);
+  for (const page of [pages.about, pages.contact, pages.aboutThisSimulation]) page.html = settle(page.html);
+  bio.html = settle(bio.html);
 
   const site: SiteContent = {
     settings: {

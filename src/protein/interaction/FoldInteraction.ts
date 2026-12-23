@@ -11,6 +11,11 @@
  *    visitor doing something: the idle unfold waits)
  *  - keyboard, when the canvas has focus: arrows turn, + and − zoom,
  *    0 or Home resets the view, Escape lets go of a pulled residue
+ *  - pulling without a pointer: [ and ] (or , and .) choose a residue (its label shows, as
+ *    under a mouse), and Shift with an arrow key pulls it that way on the
+ *    screen, a step further with each press; letting go of Shift lets go of
+ *    the residue. It is the same spring as a drag: the keys only move the
+ *    place a pointer would be at.
  *
  * Division of work: the camera's motion is in CameraRig.ts, the geometry in
  * maths.ts (both tested without a browser). This file listens to the browser's
@@ -30,7 +35,7 @@
  */
 import type { Interaction, InteractionHost, StageFrame } from '../contracts';
 import { CameraRig, ZOOM_MAX, ZOOM_MIN } from './CameraRig';
-import { limitLead, pickResidue, pinchDistance, pinchZoom, screenToPlane, touchActionFor, wheelZoomFactor } from './maths';
+import { limitLead, pickResidue, pinchDistance, pinchZoom, projectToScreen, screenToPlane, touchActionFor, wheelZoomFactor } from './maths';
 import type { PickReach } from './maths';
 import { PULL_FREE, PULL_MAX } from '../pulling';
 
@@ -58,6 +63,11 @@ const HOVER_LOSE_SECONDS = 0.25;
 /** One press of an arrow key turns by this (radians, 8°); + and − zoom by this factor. */
 const KEY_TURN = 0.14;
 const KEY_ZOOM = 1.18;
+/**
+ * One press of Shift + an arrow moves the place the residue is pulled towards by this share of the canvas's
+ * shorter side (about 2 to 3 Å at the usual zoom). Four presses reach as far as a pull can lead (PULL_MAX).
+ */
+const KEY_PULL_STEP = 0.06;
 
 /**
  * none: no pointer is down. orbit: one pointer turns the protein. pull: one pointer pulls a residue.
@@ -108,6 +118,11 @@ export class FoldInteraction implements Interaction {
 
   private pullIndex = -1;
   private pullAge = 0;
+  /** The residue chosen with [ and ], or -1. Its label is shown until a pointer takes over. */
+  private chosen = -1;
+  /** The pull that is going on was started with Shift + an arrow: (ax, ay) is moved by the keys, no pointer is down. */
+  private keyPull = false;
+  private readonly screenPoint = new Float64Array(3);
   /** Where the residue was when it was grabbed: the pull plane passes through here. */
   private readonly grab = new Float64Array(3);
   /** Pointer minus residue at the moment of grabbing, on the pull plane. */
@@ -140,6 +155,7 @@ export class FoldInteraction implements Interaction {
     el.addEventListener('pointerleave', this.onPointerLeave);
     el.addEventListener('wheel', this.onWheel, { passive: false });
     el.addEventListener('keydown', this.onKeyDown);
+    el.addEventListener('keyup', this.onKeyUp);
     el.addEventListener('blur', this.onBlur);
     el.addEventListener('contextmenu', this.onContextMenu);
     el.addEventListener('gesturestart', this.onGestureStart);
@@ -170,6 +186,7 @@ export class FoldInteraction implements Interaction {
     el.removeEventListener('pointerleave', this.onPointerLeave);
     el.removeEventListener('wheel', this.onWheel);
     el.removeEventListener('keydown', this.onKeyDown);
+    el.removeEventListener('keyup', this.onKeyUp);
     el.removeEventListener('blur', this.onBlur);
     el.removeEventListener('contextmenu', this.onContextMenu);
     el.removeEventListener('gesturestart', this.onGestureStart);
@@ -220,6 +237,7 @@ export class FoldInteraction implements Interaction {
     if (frame === null) this.hovered = -1;
     // The protein was changed under a pull: FoldStage already let go, so do the same here.
     if (this.mode === 'pull' && (frame === null || this.pullIndex >= frame.n)) this.stopPull(true);
+    if (frame === null || this.chosen >= frame.n) this.chosen = -1;
 
     let moving = rig.update(dt, contentRadius, this.mode === 'pull', newChain, this.reducedMotion);
     this.applyCamera();
@@ -228,6 +246,9 @@ export class FoldInteraction implements Interaction {
       if (this.mode === 'pull') {
         this.updatePull(dt, frame);
         moving = true;
+      } else if (this.mode === 'none' && this.chosen >= 0) {
+        // A residue chosen with the keys keeps its label until a pointer moves or the keyboard leaves.
+        this.setHovered(this.chosen);
       } else if (this.mode === 'none') {
         // Nothing to look up again while the pointer, the camera and the chain are all where they were.
         // (A residue that is waiting to become the hovered one is still looked at: its wait is counted in frames.)
@@ -372,6 +393,7 @@ export class FoldInteraction implements Interaction {
     if (this.mode !== 'pull') return;
     this.mode = this.idA === -1 ? 'none' : 'held';
     this.pullIndex = -1;
+    this.keyPull = false;
     this.host.pullEnd();
     if (clearHover) this.setHovered(-1);
   }
@@ -410,6 +432,9 @@ export class FoldInteraction implements Interaction {
     const x = this.localX(e);
     const y = this.localY(e);
     const touch = e.pointerType === 'touch';
+    // A pointer takes over from the keys.
+    if (this.keyPull) this.stopPull(true);
+    this.chosen = -1;
 
     if (this.idA === -1) {
       this.idA = e.pointerId;
@@ -464,6 +489,7 @@ export class FoldInteraction implements Interaction {
     if (!isA && !isB) {
       // A mouse or pen passing over: remember where, update() looks up the residue under it.
       if (e.pointerType !== 'touch' && this.mode === 'none') {
+        this.chosen = -1;
         this.hoverInside = true;
         this.hoverMoved = true;
         this.hoverX = this.localX(e);
@@ -566,6 +592,7 @@ export class FoldInteraction implements Interaction {
 
   private readonly onBlur = (): void => {
     this.cancelAll();
+    this.chosen = -1;
     this.hoverInside = false;
     this.setHovered(-1);
     this.host.invalidate();
@@ -612,10 +639,73 @@ export class FoldInteraction implements Interaction {
 
   // ---- keyboard ---------------------------------------------------------------------
 
+  /** [ and ]: the residue before or after the chosen one (the first press chooses the middle of the chain). */
+  private choose(step: number): boolean {
+    const frame = this.host.currentFrame();
+    if (frame === null || frame.n < 1 || this.mode !== 'none') return false;
+    const from = this.chosen >= 0 ? this.chosen : this.hovered;
+    this.chosen = from < 0 ? frame.n >> 1 : Math.max(0, Math.min(frame.n - 1, from + step));
+    this.setHovered(this.chosen);
+    return true;
+  }
+
+  /**
+   * Shift + an arrow: pull the chosen residue (dx, dy) steps across the screen. The first press takes hold
+   * of it where it is drawn; every press moves the place a pointer would be at. False if there is nothing to pull.
+   */
+  private keyPullBy(dx: number, dy: number): boolean {
+    const frame = this.host.currentFrame();
+    if (frame === null || frame.n < 1) return false;
+    if (this.mode === 'none') {
+      if (this.chosen < 0) this.chosen = this.hovered >= 0 ? this.hovered : frame.n >> 1;
+      const i = this.chosen;
+      const p = frame.positions;
+      const at = this.screenPoint;
+      if (!projectToScreen(this.rig.pose, this.width, this.height, p[3 * i], p[3 * i + 1], p[3 * i + 2], at)) return false;
+      this.rig.stop();
+      this.ax = at[0];
+      this.ay = at[1];
+      this.startPull(i, frame, at[0], at[1]);
+      this.keyPull = true;
+    }
+    if (!this.keyPull) return false;
+    const step = KEY_PULL_STEP * Math.min(this.width, this.height);
+    this.ax = Math.max(0, Math.min(this.width, this.ax + dx * step));
+    this.ay = Math.max(0, Math.min(this.height, this.ay + dy * step));
+    return true;
+  }
+
+  private readonly onKeyUp = (e: KeyboardEvent): void => {
+    // Letting go of Shift lets go of the residue, as lifting the finger does.
+    if (e.key !== 'Shift' || !this.keyPull) return;
+    this.stopPull(false);
+    this.host.invalidate();
+  };
+
   private readonly onKeyDown = (e: KeyboardEvent): void => {
+    // [ and ] (also , and . for keyboards on which the brackets are hard to reach). Many keyboards type the
+    // brackets with AltGr or Option held, which arrives as Alt, or as Ctrl and Alt together: those count.
+    // Ctrl or Cmd with a bracket is the browser's own (back and forward on a Mac).
+    const chooser = e.key === '[' || e.key === ',' ? -1 : e.key === ']' || e.key === '.' ? 1 : 0;
+    if (chooser !== 0 && !e.metaKey && (!e.ctrlKey || e.altKey)) {
+      if (!this.choose(chooser)) return;
+      e.preventDefault();
+      this.host.activity();
+      this.host.invalidate();
+      return;
+    }
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     const rig = this.rig;
     const now = this.reducedMotion;
+    if (e.shiftKey && e.key.startsWith('Arrow')) {
+      const dx = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+      const dy = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+      if ((dx === 0 && dy === 0) || !this.keyPullBy(dx, dy)) return;
+      e.preventDefault();
+      this.host.activity();
+      this.host.invalidate();
+      return;
+    }
     switch (e.key) {
       // The protein turns the way the arrow points, as it does when dragged that way.
       case 'ArrowLeft':

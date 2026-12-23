@@ -77,14 +77,14 @@ export function sizeReport(measured: InitialJs, limit = INITIAL_JS_LIMIT_BYTES):
   const share =
     content === undefined
       ? ''
-      : ` About ${kilobytes(content)} of it is the text of my-site/ (every item and page is loaded when the site opens); the rest is the programme.`;
+      : ` About ${kilobytes(content)} of it is the text of my-site/ (every item and page is loaded when the site opens); the rest is the program.`;
   const head = `JavaScript needed to open the site: ${kilobytes(measured.totalGzipBytes)} compressed (the limit is ${kilobytes(limit)}).${share} The 3D view loads afterwards and is not counted.`;
   if (ok) return { ok, text: `${head}\n${list}` };
   const over = `THE BUILD STOPPED: the site would open too slowly. The JavaScript needed to open it is ${kilobytes(measured.totalGzipBytes - limit)} over the limit.`;
-  // Which of the two grew? Without the content the programme either fits under the limit or it does not.
+  // Which of the two grew? Without the content the program either fits under the limit or it does not.
   const contentTipsIt = content !== undefined && measured.totalGzipBytes - content <= limit && content >= limit / 4;
   const why = contentTipsIt
-    ? 'The programme alone would fit: it is the amount of text in my-site/ that has grown past what can be loaded in one go.\n' +
+    ? 'The program alone would fit: it is the amount of text in my-site/ that has grown past what can be loaded in one go.\n' +
       'Nothing is wrong with what was written. How to fix it: this needs a programming change (load the text of an item only when that item is opened). ' +
       'Until then, the site builds again when the longest items are shortened or some are taken out.'
     : content === undefined

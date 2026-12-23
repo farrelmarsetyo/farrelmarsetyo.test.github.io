@@ -27,6 +27,18 @@ describe('Toolbar', () => {
     for (const sign of [wording.signs.hideSidebars, wording.signs.filter]) expect(html).toContain(`aria-hidden="true">${escaped(sign)}</span>`);
   });
 
+  it('carries the words a phone shows in place of the signs, each of them part of the spoken name', () => {
+    const words: [string, string][] = [[wording.toolbar.filterMenu, wording.toolbar.filterShort]];
+    if (layoutCommands.expandableSections().length > 0) {
+      words.push([wording.toolbar.expandAll, wording.toolbar.expandAll], [wording.toolbar.collapseAll, wording.toolbar.collapseAll]);
+    }
+    for (const [name, word] of words) {
+      expect(html).toMatch(new RegExp(`aria-label="${name}"[^>]*>.*?<span class="toolbar__word" aria-hidden="true">${word}</span>`));
+      // Voice control looks for the word on the screen inside the name.
+      expect(name.toLowerCase()).toContain(word.toLowerCase());
+    }
+  });
+
   it('marks the button the Shell gives the keyboard back to', () => {
     expect(html).toMatch(new RegExp(`<button[^>]*data-sidebars-toggle=""[^>]*aria-label="${wording.toolbar.hideSidebars}"`));
   });

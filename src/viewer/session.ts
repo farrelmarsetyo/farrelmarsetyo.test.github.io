@@ -31,12 +31,13 @@
  * imported from anywhere.
  */
 import type { FoldableVerdict } from '../simulation/model/foldableMmcif';
-import { readViewerColours } from './colour';
+import { readViewerColours, structurePalette } from './colour';
 import type { MoleculeViewer } from './engine/MoleculeViewer';
 import { fetchStructure, isAbortError } from './fetchStructure';
 import type { FetchStructureResult } from './fetchStructure';
 import { FOLD_CHECK_SLOW_MS, VIEWER_CODE_SLOW_MS, limitsForThisDevice } from './limits';
 import type { ViewerLimits } from './limits';
+import { webglMissing } from '../state/webgl';
 import { loadEngine } from './loadEngine';
 import type { ViewerEngine } from './loadEngine';
 import { parsePdbId } from './pdbId';
@@ -163,8 +164,8 @@ export class ViewerSession {
     const colours = readViewerColours(this.options.themeElement ?? this.host);
     this.viewer.setBackground(colours.background);
     this.viewer.setHighlight(colours.highlight);
-    // (Redraws the structure, and only if it is coloured by secondary structure and the grey really changed.)
-    void this.viewer.setCoilColour(colours.muted).catch(() => undefined);
+    // The structure's own colours come from the same variables. (Redrawn only if they really changed.)
+    void this.viewer.setPalette(structurePalette(colours)).catch(() => undefined);
   }
 
   /* ------------------------------------------------------------ viewer */
@@ -179,7 +180,7 @@ export class ViewerSession {
       const viewer = await engine.MoleculeViewer.create(this.host, {
         background: colours.background,
         highlight: colours.highlight,
-        coil: colours.muted,
+        palette: structurePalette(colours),
         reducedMotion: this.reducedMotion,
         onHover: (hovered) => this.publish({ hovered }),
       });
@@ -250,6 +251,13 @@ export class ViewerSession {
     }
     const { id } = entry;
     this.publish({ id, status: 'loading', phase: 'downloading', slow: false, error: null, title: '', pageUrl: entry.pageUrl, facts: null, foldable: null, foldCheckFailed: false, hovered: null, working: false });
+
+    // A browser that cannot draw 3D: say so now, before the entry and the viewer's own code (about 3 MB)
+    // are fetched for nothing.
+    if (this.viewer === null && webglMissing('any')) {
+      this.fail('no-webgl', id, 'WebGL is not available.');
+      return;
+    }
 
     // The file and the viewer's code are fetched side by side.
     const viewerReady = this.ensureViewer();

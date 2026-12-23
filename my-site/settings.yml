@@ -14,53 +14,65 @@
 #   - Write TODO for anything you don't have yet. Anything that still
 #     says TODO is left off the public site, so it never blocks you.
 #   - If you break something, the site keeps showing the last version
-#     that worked, and the build report tells you what to fix.
+#     that worked, and the report tells you what to fix
+#     (START-HERE.md, "When it failed").
+#   - A setting with a value that is not allowed is not used: the site
+#     takes its built-in value and the report says so.
 # ======================================================================
 
 
 # ---------------------------- WHO YOU ARE -----------------------------
 
 # Your name. Shown at the top of the menu column, in the browser tab
-# and in search engines.
+# and in search engines. Allowed: any text on one line.
 name: Farrel Alfaza Marsetyo
 
-# One short line under your name.
+# One short line under your name. Allowed: any text on one line.
+# (If it contains a colon, put the whole line in double quotes.)
 tagline: Medical student and synthetic biology researcher
 
 # Two or three sentences about you, shown under your name.
-# The site shows the first three lines; a small "More" button under them
-# opens the rest. So put what matters most in the first sentence.
-# The > sign means "this text continues over several lines". Keep the
-# lines below it indented by two spaces.
+# The menu column is narrow, so the site shows only the first sentences:
+# the first one always, and the next ones while they fit in about 100
+# characters (about three lines). A small "More" button under them opens
+# the rest. A sentence is never cut in the middle. So put what matters
+# most in the first sentence, and don't repeat the tagline.
+# Allowed: any text. The > sign means "this text continues over several
+# lines": keep it, and start every line below it with two spaces.
 bio: >
-  I'm a medical student at Universitas Gadjah Mada in Indonesia, now in
-  the clinical phase of the MD programme. My research is in synthetic and
-  molecular biology: genomics, structural biology and neuromuscular
-  genetics. With iGEM UGM I won Gold Medals in 2023 and 2025, and I was
-  the team's Wet Lab Leader.
+  I work on genomics, structural biology, and clinical and neuromuscular
+  genetics. With iGEM UGM I won Gold Medals in 2023 and 2025, and I have
+  been the team's Wet Lab Leader. I'm a medical student at Universitas
+  Gadjah Mada in Indonesia, now in the clinical phase of the MD programme.
 
 # Where you study or work. Shown under your name when the tagline above
-# is left empty.
+# is left empty, and given to search engines. Allowed: any text on one line.
 affiliation: Universitas Gadjah Mada
 
-# A photo of you. Put the file in the images folder and write its name
+# A photo of you. Upload the file to the images folder and write its name
 # here, for example: farrel.jpg
 # It is shown small and square next to your tagline, so a picture with
 # your face near the middle works best.
+# Allowed: the name of a file in the images folder, or TODO for no photo.
 photo: TODO
 
-# The web address of the finished site, for example
-# https://yourname.github.io  Nothing on the site uses it yet: it is kept
-# ready for sharing previews and search engines. The site works fine
-# while this says TODO.
+# The web address of the site. It is used in the preview people see when
+# your link is shared, and by search engines.
+# You can leave this as TODO: when GitHub publishes the site, the address
+# is filled in by itself. Write it here only if a shared link or a search
+# result shows the wrong address.
+# Allowed: a full address such as https://yourname.github.io  or TODO.
 site-address: TODO
 
 
 # ------------------------------- LINKS --------------------------------
 
 # Links shown under your bio and on the Contact page, in this order.
-# Left of the colon: the word people see. Right: the address.
-# For email, just write the address (you@example.com).
+# Each line starts with two spaces. Left of the colon: the word people
+# see. Right of it: the address.
+# Allowed: an email address (you@example.com), a full web address
+# (https://...), files/name.pdf for a file in the files folder, or TODO
+# to hide the link for now.
 # Delete a line to remove that link. Add a line to add one.
 links:
   Email: TODO
@@ -77,8 +89,9 @@ links:
 #   section: which part of the site this is. Don't change these words.
 #            Allowed: home, research, publications, igem,
 #            talks-and-awards, about, contact
-#   name:    the word shown in the menu. Change it to anything.
-#   show:    yes or no. "no" hides the section without deleting anything.
+#   name:    the word shown in the menu. Allowed: any text.
+#   show:    Allowed: yes, no. "no" hides the section and the pages of
+#            its items, without deleting anything.
 # A section with nothing finished in it yet hides itself automatically.
 menu:
   - section: home
@@ -107,10 +120,12 @@ menu:
 # --------------------------- FEATURED CARDS ---------------------------
 
 # The big cards at the top of the content column.
-# First come the items listed here, in this order: write the folder and
-# file name of each. After them come the items that say "featured: yes"
-# in their own file, newest first, until featured-count (below) is reached.
-# Write featured: [] to use only the "featured: yes" items.
+# First come the items listed here, in this order. After them come the
+# items that say "featured: yes" in their own file, newest first, until
+# featured-count (below) is reached.
+# Allowed: one line per item: two spaces, a dash, a space, then the
+# folder and file name. Or write featured: [] on one line to use only
+# the "featured: yes" items.
 # An item whose menu section is hidden cannot be a card.
 featured:
   - projects/igem-2025.md
@@ -150,16 +165,6 @@ text-size: 15
 
 # ------------------------------ COLOURS -------------------------------
 
-# Colours are six-digit hex codes. Always keep the quotes around them.
-# Pick colours at https://htmlcolorcodes.com/color-picker/
-#   background: the page
-#   text:       normal writing
-#   muted:      dates, counts and other small grey details
-#   line:       the thin lines between columns and cards
-#   accent:     links, the active menu item and the selected residue
-# The protein takes its colours from these too.
-# If a colour is hard to read on its background, the build report warns you.
-
 # Which theme visitors see first.
 # Allowed: system (follow the visitor's device), light, dark.
 # Once someone has pressed Light, Dark or Auto on the site, their browser
@@ -167,6 +172,21 @@ text-size: 15
 # work, open the site in a private window.
 theme: system
 
+# The colours of the light theme and, below it, of the dark theme.
+#   background: the page
+#   text:       normal writing
+#   muted:      dates, counts and other small grey details
+#   line:       the thin lines between columns and cards
+#   accent:     links, the active menu item and the selected part of the protein
+# The protein takes its colours from these too, in the folding view and in
+# the molecule viewer. (Only atoms drawn one by one, in the viewer's "Ball
+# and stick" style, keep chemistry's usual colours: oxygen red, nitrogen blue.)
+# Allowed: a # and six characters (digits and the letters a to f), in
+# double quotes, like "#0b6e69". Always keep the quotes.
+# Pick colours at https://htmlcolorcodes.com/color-picker/
+# If a colour is hard to read on its background, the report warns you.
+# The small icon in the browser tab is drawn in the accent and background
+# of the light theme.
 colours-light:
   background: "#ffffff"
   text: "#16181d"
@@ -174,6 +194,8 @@ colours-light:
   line: "#e3e5e8"
   accent: "#0b6e69"
 
+# The colours of the dark theme. The same five lines as above.
+# Allowed: a # and six characters, inside double quotes: "#1a2b3c"
 colours-dark:
   background: "#0f1413"
   text: "#e8eaed"
@@ -190,6 +212,10 @@ protein: villin
 
 # Starting position of the heat slider, from 0 (cold, stays folded)
 # to 100 (hot, falls apart). Allowed: 0 to 100.
+# At 15 the protein folds by itself and then moves gently. Up to about 30
+# it still folds. Above that it folds slowly or only part of the way, and
+# from 50 it never folds: visitors would see a loose string. So keep this
+# at 30 or lower unless a loose string is what you want.
 heat: 15
 
 # Show the "Fold it yourself" challenge button. Allowed: yes, no.

@@ -12,3 +12,13 @@ Farrel: **you do not need to open this folder.**
                   file for, which is how a link such as `/view/1UBQ/` (the molecule
                   viewer with an entry) opens the site instead of an error page.
                   The build stops with a plain message if the file is missing.
+                  The prerenderer (`tools/prerender/`) then gives the file its own
+                  title and, inside `<noscript>`, the "page not found" text for
+                  browsers without JavaScript (`undrawnPageHtml`).
+- `publish-report.sh` writes the page Farrel reads on github.com after every
+                  publishing run (Actions tab, newest run, scroll down): first the
+                  verdict ("The build passed" or "The site was NOT updated" with
+                  what to fix), then the content report from `tools/content/`.
+                  It is called by `.github/workflows/publish.yml`. Its headings are
+                  quoted in `my-site/START-HERE.md`; change them in both places
+                  (`tools/content/report.test.ts` and `publishReport.test.ts` check).

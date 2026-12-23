@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { sameWords } from '../../../tools/structures/bundled';
 import { describe, expect, it } from 'vitest';
 import { MAX_FOLDABLE_RESIDUES, checkFoldableChains, estimateCalibration } from './buildGoModel';
 import { FOLDABLE_SCAN_LIMIT, assessFoldableMmcif } from './foldableMmcif';
@@ -47,7 +48,8 @@ describe('parseMmcif on 1UBQ.cif: the same model as the bundled ubiquitin', () =
     expect(built.model.source.pdbId).toBe('1UBQ');
     expect(built.model.source.chain).toBe(shipped.source.chain);
     expect(built.model.source.method).toBe(shipped.source.method);
-    expect(built.model.source.title).toBe(shipped.source.title);
+    // The bundled file carries the same title with its capitals put right and "Å" for "ANGSTROMS".
+    expect(sameWords(shipped.source.title, built.model.source.title)).toBe(true);
     expect(built.model.source.doi).toBe(shipped.source.doi);
     expect(built.model.source.citation).toBe('Vijay-Kumar, S., Bugg, C.E., Cook, W.J. Structure of ubiquitin refined at 1.8 A resolution. J.Mol.Biol. 194, 531 (1987).');
   });

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadBundledModel } from '../data';
 import type { Snapshot } from './protocol';
-import { SimClient } from './SimClient';
+import { SimClient, WORKER_FAILED } from './SimClient';
 import type { VisibilitySource } from './SimClient';
 import { LoopbackWorker } from './testEnv';
 
@@ -279,5 +279,40 @@ describe('SimClient', () => {
     await sim3.load('1L2Y');
     expect(sim3.hidden).toBe(false);
     expect(worker3.host.isRunning).toBe(true);
+  });
+
+  it('a worker whose file never loads: the pending load is rejected instead of waiting for ever', async () => {
+    const worker = new LoopbackWorker();
+    const sim = new SimClient(worker);
+    const errors: string[] = [];
+    sim.onError((message) => errors.push(message));
+    expect(sim.failed).toBe(false);
+    const load = sim.load('1YRF');
+    // The browser's answer to a blocked or missing worker file: an 'error' event, and never a message.
+    worker.terminated = true;
+    worker.fail();
+    await expect(load).rejects.toThrow(WORKER_FAILED);
+    expect(sim.failed).toBe(true);
+    expect(errors).toEqual([WORKER_FAILED]);
+    // Nothing sent now would ever be answered: a new load says so at once.
+    await expect(sim.load('1L2Y')).rejects.toThrow(WORKER_FAILED);
+    sim.dispose();
+  });
+
+  it('an error inside a worker that did start is passed on, and does not close the simulation', async () => {
+    const worker = new LoopbackWorker();
+    const sim = new SimClient(worker);
+    await sim.load('1L2Y');
+    const errors: string[] = [];
+    sim.onError((message) => errors.push(message));
+    worker.fail('Something threw.');
+    expect(errors).toEqual(['Something threw.']);
+    expect(sim.failed).toBe(false);
+    const model = await sim.load('1YRF');
+    expect(model.id).toBe('1YRF');
+    // After dispose() the client no longer listens.
+    sim.dispose();
+    worker.fail('late');
+    expect(errors).toEqual(['Something threw.']);
   });
 });

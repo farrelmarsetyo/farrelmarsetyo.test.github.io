@@ -219,10 +219,18 @@
   overscroll-behavior: contain;
 }
 
+/* Two buttons side by side; with large text on a narrow phone, where the two
+   no longer fit, the second goes under the first instead of being cut off. */
 .fold-controls__more .fold-controls__buttons {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.fold-controls__more .fold-controls__buttons > * {
+  flex: 1 1 calc(50% - var(--space-2));
+  min-width: max-content;
+  max-width: 100%;
 }
 
 .fold-controls__more input[type='range'] {

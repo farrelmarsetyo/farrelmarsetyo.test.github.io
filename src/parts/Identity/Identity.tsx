@@ -3,15 +3,15 @@
 //   IdentityDetails  the photo (if one is set), the line under the name, the
 //                    bio, and the row of links (Email, GitHub, …, CV); only
 //                    what is filled in is shown. The bio shows its first
-//                    three lines; when it is longer, a "More" button under it
-//                    opens the rest (and "Less" closes it again), so the menu
-//                    below stays in sight
+//                    sentences, always whole ones; when there is more, a
+//                    "More" button under it opens the rest (and "Less" closes
+//                    it again), so the menu below stays in sight
 // Safe to change: the look in Identity.css. The words are in
 // my-site/settings.yml: name, tagline, bio, photo, links. The CV link appears
 // once my-site/files/cv.pdf exists; its word and "More" / "Less" are in
-// my-site/wording.yml (menu: cv, bio-more, bio-less). How many lines of the
-// bio show at first is in Identity.css (.identity__bio).
-import { useEffect, useId, useRef, useState } from 'react';
+// my-site/wording.yml (menu: cv, bio-more, bio-less). How much of the bio
+// shows at first is decided in bioLead.ts, next to this file.
+import { useId, useMemo, useState } from 'react';
 import type { JSX } from 'react';
 import { settings, site, wording } from '../../content';
 import type { SiteImage, SiteLink } from '../../content';
@@ -20,6 +20,7 @@ import { RichText } from '../shared/RichText';
 import { SiteLinkAnchor } from '../shared/SiteLinkAnchor';
 import { VisuallyHidden } from '../shared/VisuallyHidden';
 import '../shared/shared.css';
+import { leadOfBio } from './bioLead';
 import './Identity.css';
 
 /** The side of the photo on screen, in pixels (Identity.css: .identity__photo). */
@@ -50,55 +51,27 @@ function Photo({ photo }: { photo: Extract<SiteImage, { kind: 'image' }> }): JSX
 }
 
 /**
- * A bio with more characters than this does not fit in three lines of even the
- * widest menu column, so "More" is written into the page from the start. It is
- * only the first guess: once the page is on screen the real lines are measured.
+ * The bio: its first sentences, and a "More" / "Less" button when there is
+ * more to read. The whole bio is in the page either way (search engines and
+ * browsers with scripts switched off get all of it); Identity.css hides the
+ * rest until "More" is pressed.
  */
-const LONG_BIO = 150;
-
-/** The bio: its first lines, and a "More" / "Less" button when there is more to read. */
 function Bio({ html }: { html: string }): JSX.Element {
   const [open, setOpen] = useState(false);
-  const [cut, setCut] = useState(() => html.replace(/<[^>]*>/g, '').length > LONG_BIO);
-  const text = useRef<HTMLParagraphElement>(null);
+  const { lead, rest } = useMemo(() => leadOfBio(html), [html]);
   const id = useId();
-
-  // Is anything cut off? Measured whenever the column changes width. While the
-  // bio is open nothing is cut, so the answer from before is kept ("Less" stays).
-  useEffect(() => {
-    const element = text.current;
-    if (!element || open) return undefined;
-    const measure = (): void => {
-      // Not on screen right now (its column is hidden): keep the answer from before.
-      if (element.clientHeight === 0) return;
-      setCut(element.scrollHeight > element.clientHeight + 1);
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [open, html]);
 
   return (
     <div className="identity__about">
-      {/* A link inside the hidden lines that gets the keyboard must be visible: the bio opens. */}
-      <p
-        className="identity__bio"
-        id={id}
-        ref={text}
-        data-open={open}
-        onFocus={(event) => {
-          if (event.target.matches(':focus-visible')) setOpen(true);
-        }}
-      >
-        <RichText as="span" html={html} />
+      <p className="identity__bio" id={id} data-open={open}>
+        <RichText as="span" html={lead} />
+        {rest === '' ? null : <RichText as="span" className="identity__bio-rest" html={rest} />}
       </p>
-      {cut || open ? (
+      {rest === '' ? null : (
         <button className="identity__more" type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
           {open ? wording.menu.bioLess : wording.menu.bioMore}
         </button>
-      ) : null}
+      )}
     </div>
   );
 }

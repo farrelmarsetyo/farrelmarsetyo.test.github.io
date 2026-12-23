@@ -6,6 +6,7 @@ import type { SiteImage, SiteLink } from '../../content';
 import { RouterProvider, routes } from '../../routing';
 import { IdentityDetails, IdentityDetailsView, IdentityName } from './Identity';
 import type { IdentityDetailsViewProps } from './Identity';
+import { LEAD_LENGTH, leadOfBio } from './bioLead';
 
 const at = (path: string, element: ReactElement): string => renderToString(<RouterProvider initialPath={path}>{element}</RouterProvider>);
 
@@ -67,6 +68,27 @@ describe('IdentityDetailsView', () => {
     expect(details({ bioHtml: 'A <em>short</em> bio.' })).not.toContain('<button');
   });
 
+  it('shows whole sentences before "More", never a piece of one', () => {
+    const bio =
+      'I work on genomics, structural biology, and clinical and neuromuscular genetics. ' +
+      'With iGEM UGM I won Gold Medals in 2023 and 2025, and I have been the team\'s Wet Lab Leader. ' +
+      'I\'m a medical student at Universitas Gadjah Mada in Indonesia.';
+    const html = details({ bioHtml: bio });
+    const spans = [...html.matchAll(/<span class="rich-text[^"]*">([\s\S]*?)<\/span>/g)];
+    expect(spans).toHaveLength(2);
+    // Shown at once: the first sentence (about three lines), ending on its full stop.
+    expect(spans[0][0]).toContain('class="rich-text"');
+    expect(spans[0][1]).toBe(
+      'I work on genomics, structural biology, and clinical and neuromuscular genetics.',
+    );
+    // After "More": the rest, whole sentences, in the page from the start.
+    expect(spans[1][0]).toContain('class="rich-text identity__bio-rest"');
+    expect(spans[1][1]).toBe(
+      ' With iGEM UGM I won Gold Medals in 2023 and 2025, and I have been the team\'s Wet Lab Leader. I\'m a medical student at Universitas Gadjah Mada in Indonesia.',
+    );
+    // Nothing is cut by counting lines any more.
+    expect(html).not.toContain('line-clamp');
+  });
   it('makes email a mailto link that stays in the same tab', () => {
     const html = details({ links: LINKS });
     expect(html).toContain('<a href="mailto:person@example.org">Email</a>');
@@ -107,8 +129,20 @@ describe('IdentityDetailsView', () => {
 describe("IdentityDetails with today's my-site/", () => {
   const html = renderToString(<IdentityDetails />);
 
-  it('shows the bio exactly as the content loader prepared it', () => {
-    if (settings.bioHtml !== '') expect(html).toContain(settings.bioHtml);
+  it('shows the bio exactly as the content loader prepared it, in one or two parts', () => {
+    if (settings.bioHtml === '') return;
+    const { lead, rest } = leadOfBio(settings.bioHtml);
+    expect(lead + rest).toBe(settings.bioHtml);
+    expect(html).toContain(`<span class="rich-text">${lead}</span>`);
+    if (rest !== '') expect(html).toContain(`<span class="rich-text identity__bio-rest">${rest}</span>`);
+  });
+
+  it('shows the first part of the shipped bio without cutting a sentence: it ends on a full stop', () => {
+    if (settings.bioHtml === '') return;
+    const { lead } = leadOfBio(settings.bioHtml);
+    expect(lead.trim()).toMatch(/[.!?]$/);
+    // About the three lines the menu column should give the bio.
+    expect(lead.replace(/<[^>]*>/g, '').length).toBeLessThanOrEqual(LEAD_LENGTH);
   });
 
   it('shows the tagline, or the affiliation when there is no tagline', () => {

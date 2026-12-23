@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { fill, site, visibleItems, visibleSections, wording } from '../content';
+import { fill, pageSearchText, site, visibleItems, visibleSections, wording } from '../content';
 import { layoutCommands, layoutStore } from '../state/layoutStore';
 import type { GoModel } from '../simulation/types';
 import { proteinStore } from '../state/proteinStore';
@@ -88,6 +88,25 @@ describe('the list of commands', () => {
     // Without the About section there are no headings to go to.
     const without = build({ sections: testInput().sections.filter((s) => s.id !== 'about'), aboutHeadings: [] }).commands;
     expect(ids(without).some((id) => id.startsWith('page:about'))).toBe(false);
+  });
+
+  it('finds About and Contact by the words of their text, and the heading a word stands under', () => {
+    const about = pageSearchText('<p>Hello there.</p><h2 id="bio">Bio</h2><p>I study medicine.</p><h2 id="education">Education</h2><p>GPA 4.00</p><ul><li>Japanese (B1)</li></ul>');
+    expect(about['']).toBe('Hello there.');
+    expect(pageSearchText('<p>No headings here.</p>')).toEqual({ '': 'No headings here.' });
+    expect(about.bio).toBe('Bio I study medicine.');
+    expect(about.education).toBe('Education GPA 4.00 Japanese (B1)');
+    const { commands, log } = build({ pageText: { about, contact: 'Write to me about collaborations. GitHub https://github.com/example' } });
+    // A word that is only in the text, not in any name or heading.
+    expect(first('japanese', commands)).toBe('page:about#education');
+    expect(first('gpa', commands)).toBe('page:about#education');
+    expect(first('medicine', commands)).toBe('page:about#bio');
+    expect(first('hello', commands)).toBe('page:about');
+    expect(first('collaborations', commands)).toBe('page:contact');
+    byId(commands, first('japanese', commands) ?? '')?.run();
+    expect(log).toEqual(['go /about #education']);
+    // Without the text (the default of the test list) those words find nothing.
+    expect(first('japanese', build().commands)).toBeUndefined();
   });
 
   it('opens every item, found by title, summary, authors, venue, kind and year', () => {

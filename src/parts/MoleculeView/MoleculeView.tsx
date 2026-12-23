@@ -312,7 +312,8 @@ export function MoleculeView({ shown }: MoleculeViewProps): JSX.Element {
         </div>
       ) : null}
 
-      {/* Wide screens: what can be done with this structure, and the notes about how it is drawn. (Phones: behind "More" in the bar.) */}
+      {/* What can be done with this structure, and the notes about how it is drawn. (Phones show only the
+          "Fold this one" button here; the notes are behind "More" in the bar: see MoleculeView.css.) */}
       {ready ? (
         <div className="molecule-view__corner">
           <StyleNotes />

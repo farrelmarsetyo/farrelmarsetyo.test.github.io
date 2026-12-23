@@ -2,8 +2,8 @@
  * Public surface of the simulation worker.
  * Farrel: you do not need to open this folder.
  */
-export { SimClient } from './SimClient';
-export type { ErrorListener, SimClientOptions, SnapshotListener, VisibilitySource, WorkerLike } from './SimClient';
+export { SimClient, WORKER_FAILED } from './SimClient';
+export type { ErrorListener, SimClientOptions, SnapshotListener, VisibilitySource, WorkerLike, WorkerTrouble } from './SimClient';
 export { contactFormed } from './protocol';
 export type { FoldPhase, LoadedModel, SimCommand, SimEvent, Snapshot } from './protocol';
 export {

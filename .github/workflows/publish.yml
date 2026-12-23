@@ -1,0 +1,150 @@
+# Publishes the site to GitHub Pages.
+#
+# Farrel: you never need to edit this file. What it does, in plain words:
+#   - It runs by itself every time a file is saved on github.com ("Commit
+#     changes") on the main branch. It can also be started by hand: Actions tab,
+#     "Publish the site", "Run workflow".
+#   - It builds the site from the files in my-site/ and puts the result online.
+#   - If something is wrong (for example a date the site cannot read), it stops
+#     BEFORE anything goes online. The last working version stays online.
+#   - Either way it writes a report in plain language. To read it: the Actions
+#     tab, click the newest run, and scroll down to the summary.
+#
+# One-time setup on github.com: Settings, Pages, "Build and deployment",
+# Source: "GitHub Actions".
+
+name: Publish the site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# The least this needs: read the files, and publish to GitHub Pages.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Two quick edits in a row: the second waits for the first to finish instead of
+# colliding with it. A publish that is under way is never cut off half-way.
+# Three or more in a row: only the newest one waits; the ones in between are
+# skipped (a grey sign in the Actions list). Nothing is lost: the newest run
+# publishes the files as they are after all the edits.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Get the files
+        id: files
+        uses: actions/checkout@v7
+
+      - name: Set up Node 22
+        id: node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # Tells the build which address the site has: https://name.github.io/
+      # or https://name.github.io/repository-name/ (or your own domain).
+      - name: Ask GitHub Pages where the site lives
+        id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Install the tools
+        id: install
+        run: npm ci
+
+      # The build's own report is kept in a file, so that the next step can put
+      # the verdict ("updated" or "NOT updated") above it.
+      - name: Build
+        id: build
+        shell: bash
+        env:
+          SITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          SITE_ADDRESS: ${{ steps.pages.outputs.base_url }}
+        run: |
+          set -o pipefail
+          GITHUB_STEP_SUMMARY="$RUNNER_TEMP/content-report.md" npm run build 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Hand the finished site to GitHub Pages
+        id: upload
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+          include-hidden-files: true
+
+      # Runs whether the steps above passed or failed, so that there is always
+      # a report to read. (If even the files could not be fetched, the report
+      # script is not there either: then a short report is written right here.)
+      - name: Write the report
+        if: always()
+        shell: bash
+        env:
+          FILES: ${{ steps.files.outcome }}
+          NODE: ${{ steps.node.outcome }}
+          PAGES: ${{ steps.pages.outcome }}
+          INSTALL: ${{ steps.install.outcome }}
+          BUILD: ${{ steps.build.outcome }}
+          UPLOAD: ${{ steps.upload.outcome }}
+          CONTENT_REPORT: ${{ runner.temp }}/content-report.md
+          BUILD_LOG: ${{ runner.temp }}/build.log
+        run: |
+          if [ -f tools/build/publish-report.sh ]; then
+            bash tools/build/publish-report.sh
+          else
+            {
+              echo "## The site was NOT updated"
+              echo
+              echo "The last working version is still online. Visitors see no difference."
+              echo
+              echo "**What to fix:** nothing in your files. GitHub could not get the files ready, which is usually a hiccup on its side. Do this on the newest run (the top line under the **Actions** tab): click its title, press **Re-run jobs** (top right), choose **Re-run all jobs**, then press the green **Re-run jobs** button in the small window that opens."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  deploy:
+    name: Put it online
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+      - name: Write the report
+        if: always()
+        shell: bash
+        env:
+          DEPLOY: ${{ steps.deployment.outcome }}
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          if [ "$DEPLOY" = "success" ]; then
+            {
+              echo "## The site was updated"
+              echo
+              echo "The new version is online: $SITE_URL"
+              echo
+              echo "If you still see the old page, reload it. A browser sometimes keeps the old page for a minute or two."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "## The site was NOT updated"
+              echo
+              echo "The last working version is still online."
+              echo
+              echo "**What to fix:** nothing in your files. The site was built without mistakes, but GitHub could not put it online. This is usually a hiccup at GitHub. Do this on the newest run (the top line under the **Actions** tab): click its title, press **Re-run jobs** (top right), choose **Re-run all jobs**, then press the green **Re-run jobs** button in the small window that opens."
+              echo
+              echo "If it fails again, check the one-time setting: **Settings**, then **Pages**, and under *Build and deployment* the **Source** must say **GitHub Actions**."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

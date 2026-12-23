@@ -4,7 +4,7 @@
  * Farrel: you do not need to open this file.
  *
  * A pull is one spring in the simulation, from one bead to a point the visitor
- * holds. Nothing else is moved. Three things shape how it feels:
+ * holds. Nothing else is moved. Four things shape how it feels:
  *   - the free end never runs far ahead of the bead (PULL_FREE, PULL_MAX), so
  *     the force rises smoothly to a limit instead of yanking;
  *   - the free end is a point of the picture, whose middle is the chain's
@@ -17,13 +17,26 @@
  *     quick to watch) the whole folded molecule would simply be towed after
  *     the pointer, 150 to 300 Å in a few seconds, without changing shape. In
  *     thicker "water" the rest of the chain lags behind and the pull stretches
- *     it. Measured in Chromium with a real mouse (1440 px wide, drag of 400 px,
- *     about 27 Å, held 3 s): villin from 0.8 to 4.4 Å RMSD (50 % of contacts),
- *     folded again 0.4 s after release; its end residue to 6.1 Å, 1.8 s;
- *     protein G 6.0 Å, 0.1 s; ubiquitin 8.4 Å, 0.4 s; Trp-cage 4.1 Å, 4 s. The
- *     middle of the molecule stayed within 5 px of where it was.
- *     Friction changes how fast things move, not which shape is favoured: no
- *     force is added.
+ *     it. Friction changes how fast things move, not which shape is favoured:
+ *     no force is added.
+ *   - the spring's stiffness outside the game is DIRECTOR.pullStiffness
+ *     (FoldDirector.ts; why it is 3 ε/Å² is written there). With PULL_MAX that
+ *     would be up to 27 ε/Å; the engine never lets the spring pull harder than
+ *     20 ε/Å.
+ *
+ * MEASURED in Chromium with a real mouse on the production build (1440 px
+ * wide; each of the four folded proteins; a residue in the middle of the chain
+ * and one at its end, dragged away from the middle of the picture; RMSD after
+ * superposition, sampled every frame; two runs; before a pull it was 0.5 to 1.8 Å):
+ *   drag 80 px (3 to 5 Å), held 1 s:      RMSD up to 1.2 to 2.3 Å, 75 to 96 % folded;
+ *                                         folded again 0.1 to 0.2 s after release
+ *   drag 160 px (6 to 10 Å), held 1.5 s:  2.0 to 6.5 Å, 55 to 77 % folded; 0.1 to 2 s
+ *   drag 300 px (11 to 18 Å), held 2.5 s: 3.9 to 10.4 Å, 25 to 51 % folded; 0.2 to 6 s
+ *                                         (Trp-cage once took 18 s)
+ * With a stiffness of 1 the same drags gave 1.0 to 2.1, 1.5 to 3.3 and 3.1 to
+ * 8.8 Å. The shortest drag still mostly shows as the held residue following
+ * the pointer; from about 150 px the helix or strand next to it visibly comes
+ * apart. Every pull folded back.
  *
  * KNOWN WEAKNESS: this is done from outside the simulation (friction command +
  * re-sent target). A spring defined in the chain's own centre-of-mass frame
@@ -32,7 +45,7 @@
 
 /** The spring's free end follows the pointer freely up to this far from the bead (Å) ... */
 export const PULL_FREE = 4;
-/** ... and never gets further ahead of it than this (Å). With a stiffness of 1 ε/Å² that is at most 9 ε/Å of pull. */
+/** ... and never gets further ahead of it than this (Å). */
 export const PULL_MAX = 9;
 /** Langevin friction while a bead is held, 1/τ. */
 export const PULL_FRICTION = 3;

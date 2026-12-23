@@ -44,6 +44,17 @@
   gap: var(--space-3);
 }
 
+/* A narrow menu column (menu-width near its smallest in settings.yml, or large
+   text): beside the photo the line would break after every word or two, so
+   the line goes under the photo instead. */
+@container (width < 270px) {
+  .identity__lead {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+}
+
 /* Small and square, with the same thin frame as every picture on the site. */
 .identity__photo {
   display: block;
@@ -75,17 +86,15 @@
   overflow-wrap: anywhere;
 }
 
-/* The first three lines, ending in "…"; "More" opens the rest. The menu is
-   what most visitors came for, so it stays in sight under a long bio.
+/* The first sentences are shown; "More" opens the rest. The menu is what
+   most visitors came for, so it stays in sight under a long bio. Which
+   sentences come first is decided in bioLead.ts: always whole ones, so the
+   text is never cut in the middle of a sentence.
    Only where the button can work: a browser with scripts switched off shows
-   the whole bio. Change the 3 (twice) to show more or fewer lines. */
+   the whole bio. */
 @media (scripting: enabled) {
-  .identity__bio[data-open='false'] {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
+  .identity__bio[data-open='false'] .identity__bio-rest {
+    display: none;
   }
 }
 

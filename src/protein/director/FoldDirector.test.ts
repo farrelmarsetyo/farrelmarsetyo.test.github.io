@@ -39,7 +39,8 @@ describe('FoldDirector: folding on load', () => {
     await r.runUntil(() => r.models.length === 1);
     expect(r.models[0].id).toBe('1YRF');
     expect(r.state().source?.pdbId).toBe('1YRF');
-    expect(r.state().source?.citation).toContain('VILLIN');
+    // The entry's own reference, with its capitals put right (tools/structures/bundled.ts).
+    expect(r.state().source?.citation).toContain('villin headpiece subdomain');
 
     await r.runUntil(() => r.state().phase === 'folding' && r.last().q < 0.2);
     expect(r.last().foldPhase).toBe('folding');
@@ -116,6 +117,20 @@ describe('FoldDirector: folding on load', () => {
     expect(r.worker.sent.length).toBe(4);
     expect(r.last().q).toBeLessThan(0.6);
     expect(['unfolded', 'unfolding']).toContain(r.state().phase);
+  });
+
+  it('says the 3D view could not be loaded when the simulation\'s own file never arrives, instead of "Loading" for ever', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const r = make({ proteinId: '1YRF' });
+    r.director.start();
+    expect(r.state().phase).toBe('loading');
+    // What a browser does when sim.worker-*.js is blocked or missing: an 'error' event and no answer.
+    r.worker.terminated = true;
+    r.worker.fail();
+    await vi.waitFor(() => expect(r.state().phase).toBe('error'));
+    expect(r.state().error).toBe(foldWording.stage.failed);
+    expect(r.models.length).toBe(0);
+    warn.mockRestore();
   });
 
   it('reports a protein that cannot be loaded in one plain sentence; the technical reason goes to the console', async () => {

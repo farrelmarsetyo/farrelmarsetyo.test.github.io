@@ -40,7 +40,9 @@ describe('ChallengePanel in each state', () => {
       // Once a pair has locked the player knows what to do: the instruction makes room.
       expect(html).not.toContain(foldWording.challenge.instruction);
       expect(html).toContain('Time 1:23');
-      expect(html).toContain('62% folded');
+      // The game's own count has its own word: it is not the live "% folded" shown over the protein.
+      expect(html).toContain('Score 62%');
+      expect(html).not.toContain('62% folded');
       expect(html).toContain('Goal 90%');
       expect(html).toMatch(/role="progressbar"[^>]*aria-valuenow="62"/);
       expect(html).toContain('width:62%');

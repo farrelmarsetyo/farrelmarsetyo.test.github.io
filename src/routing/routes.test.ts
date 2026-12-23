@@ -119,7 +119,15 @@ describe.each(['/', '/farrel-site/'])('routes under base %s', (base) => {
     expect(routes.parse(`${bare}/view/1ubq`)).toEqual({ route: { kind: 'home', path: '/' }, view: '1UBQ', hash: '' });
     expect(routes.parse(`${bare}/view/1ubq/`)).toEqual({ route: { kind: 'home', path: '/' }, view: '1UBQ', hash: '' });
     // Written back in the usual form.
-    expect(routes.hrefFor({ path: '/', view: routes.parse(`${bare}/view/1ubq/`).view })).toBe(`${bare}/?view=1UBQ`);
+    // On the start page the site writes the address that has a page of its own: the four proteins that
+    // come with the site, and a structure an item names. Any other entry has no file at /view/<id>/
+    // (the web server would answer "not found"), so it is written as ?view=.
+    expect(routes.hrefFor({ path: '/', view: routes.parse(`${bare}/view/1ubq/`).view })).toBe(`${bare}/view/1UBQ/`);
+    expect(routes.hrefFor({ path: '/', view: '1ubq', hash: 'top' })).toBe(`${bare}/view/1UBQ/#top`);
+    expect(routes.hrefFor({ path: '/', view: '4HHB' })).toBe(`${bare}/?view=4HHB`);
+    expect(routes.parse(`${bare}/view/1UBQ/`)).toEqual(routes.parse(`${bare}/`, '?view=1UBQ'));
+    expect(routes.viewPageIds()).toEqual(expect.arrayContaining(['1L2Y', '1YRF', '1PGB', '1UBQ']));
+    for (const id of routes.viewPageIds()) expect(routes.sitePathFor({ path: '/', view: id })).toBe(`/view/${id}/`);
     // An id that merely looks wrong is kept for the viewer to explain.
     expect(routes.parse(`${bare}/`, '?view=ABCDE').view).toBe('ABCDE');
     expect(routes.parse(`${bare}/`, '?other=1').view).toBeNull();
@@ -137,7 +145,7 @@ describe.each(['/', '/farrel-site/'])('routes under base %s', (base) => {
     expect(routes.parse(`${bare}/view/%3Cb%3E/`).view).toBe(EMPTY_VIEW);
     expect(routes.parse(`${bare}/view/`, '?view=1ubq').view).toBe('1UBQ');
     // Written back in one form, and read back as the same thing.
-    expect(routes.hrefFor({ path: '/', view: EMPTY_VIEW })).toBe(`${bare}/?view`);
+    expect(routes.hrefFor({ path: '/', view: EMPTY_VIEW })).toBe(`${bare}/view/`);
     expect(routes.hrefFor({ path: '/igem', view: EMPTY_VIEW, hash: 'top' })).toBe(`${bare}/igem/?view#top`);
     expect(routes.parseSitePath('/igem/?view#top')).toMatchObject({ route: { kind: 'section' }, view: EMPTY_VIEW, hash: 'top' });
     expect(routes.hrefFor({ path: '/', view: null })).toBe(`${bare}/`);

@@ -1,0 +1,42 @@
+# Runs the site's automatic tests.
+#
+# Farrel: you never need to edit this file. It does NOT run when you edit a
+# file on github.com, so the tests (which take a few minutes) never hold up
+# publishing. It runs when someone proposes a change as a "pull request" (for
+# example a Claude Code session), and it can be started by hand: Actions tab,
+# "Run the tests", "Run workflow".
+
+name: Run the tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer version of the same proposal replaces the run of the older one.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Get the files
+        uses: actions/checkout@v7
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install the tools
+        run: npm ci
+
+      - name: Run the tests
+        run: npm test

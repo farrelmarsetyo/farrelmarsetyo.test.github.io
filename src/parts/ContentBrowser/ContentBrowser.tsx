@@ -113,7 +113,9 @@ export function ContentBrowser({ section }: ContentBrowserProps): JSX.Element {
   // With big cards above it the list has its own heading ("Recent"); otherwise the line with the count heads it.
   const listHasOwnHeading = featured.length > 0;
   const CountLine = listHasOwnHeading ? 'p' : 'h2';
-  const title = sectionName(section ?? 'home');
+  // The start page's heading carries the name of the person the site is about: it is what a search engine
+  // reads as the page's main heading. A section's heading is the section's name.
+  const title = section === null ? fill(wording.content.homeHeading, { name: settings.name, page: sectionName('home') }) : sectionName(section);
 
   const changeQuery = (text: string): void => {
     setQuery(text);

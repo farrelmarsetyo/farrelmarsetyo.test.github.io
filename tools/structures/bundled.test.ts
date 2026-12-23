@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { GoModel } from '../../src/simulation/types';
 import { computeContacts } from '../../src/simulation/model/buildGoModel';
 import { BUNDLED_MODELS, isBundledModelId, loadBundledModel } from '../../src/simulation/data';
-import { BUNDLED, buildBundled, calibrationFor, formatCheckReport, renderIndex, serializeModel } from './bundled';
+import { BUNDLED, buildBundled, calibrationFor, formatCheckReport, renderIndex, sameWords, serializeModel } from './bundled';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dataDir = join(here, '..', '..', 'src', 'simulation', 'data');
@@ -286,16 +286,25 @@ describe.each(BUNDLED.map((b) => [b.id, b] as const))('%s', (id, entry) => {
     expect(model.source.modelNumber).toBe(1);
     expect(model.source.method).toBe(expected.method);
     const flat = text.replace(/\s+/g, ' ');
+    // The site prints the title and the reference with their capitals put right (the file has capitals
+    // throughout, and "A" or "ANGSTROMS" for Å). Every word must still be the file's own.
+    const asInFile = (word: string): string => word.toUpperCase().replace(/\u00c5/g, 'A');
+    const fromFile = build.result.model.source;
     expect(model.source.title.length).toBeGreaterThan(10);
-    for (const word of model.source.title.split(' ')) expect(flat).toContain(word);
+    expect(sameWords(model.source.title, fromFile.title)).toBe(true);
+    for (const word of fromFile.title.split(' ')) expect(flat).toContain(word);
     expect(model.source.citation.length).toBeGreaterThan(20);
+    expect(sameWords(model.source.citation, fromFile.citation)).toBe(true);
     const jrnl = text
       .split('\n')
       .filter((l) => l.startsWith('JRNL'))
       .join(' ');
     for (const word of model.source.citation.split(/[\s,()]+/).filter((w) => w !== '')) {
-      expect(jrnl, `"${word}" is not in the JRNL records`).toContain(word.replace(/\.$/, ''));
+      expect(jrnl, `"${word}" is not in the JRNL records`).toContain(asInFile(word).replace(/\.$/, ''));
     }
+    // Not shouted: the file's capitals throughout are gone, names and abbreviations keep theirs.
+    expect(model.source.title).not.toBe(model.source.title.toUpperCase());
+    expect(model.source.citation).not.toBe(model.source.citation.toUpperCase());
     expect(model.source.doi).toBeDefined();
     expect(jrnl).toContain(model.source.doi as string);
     expect(model.source.notes.length).toBeGreaterThan(0);

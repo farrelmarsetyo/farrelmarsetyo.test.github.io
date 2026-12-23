@@ -127,7 +127,13 @@ export function ResizeHandle(): JSX.Element {
       tabIndex={0}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={(event) => stopDrag(event.currentTarget, true)}
+      onPointerUp={(event) => {
+        const dragged = drag.current !== null;
+        stopDrag(event.currentTarget, true);
+        // The pointer took hold of the edge and has let go: the edge gives the keyboard back, so that it does
+        // not keep the thick bar that marks keyboard focus. (Tab still reaches it for the arrow keys.)
+        if (dragged) event.currentTarget.blur();
+      }}
       onPointerCancel={(event) => stopDrag(event.currentTarget, false)}
       onLostPointerCapture={(event) => stopDrag(event.currentTarget, true)}
       onDoubleClick={layoutCommands.resetContentWidth}

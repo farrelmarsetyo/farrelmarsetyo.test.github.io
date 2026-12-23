@@ -137,8 +137,7 @@
 
 .command-palette__heading {
   padding: var(--space-3) var(--palette-edge) var(--space-1);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  /* Written as in wording.yml ("Pages", "Actions"), like the headings of the content column. */
 }
 
 .command-palette__group:first-child .command-palette__heading {

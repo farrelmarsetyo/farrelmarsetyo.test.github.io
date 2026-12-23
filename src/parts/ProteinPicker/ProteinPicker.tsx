@@ -150,6 +150,8 @@ export function ProteinPicker({ compact = false, placement = 'up', onOpen }: Pro
         onKeyDown={onButtonKeyDown}
       >
         {compact ? null : <span className="protein-picker__name">{selected?.name}</span>}
+        {/* A real space between the two, so the button reads "Villin headpiece 1YRF" (what its spoken name starts with) and not one long word. */}
+        {compact || namedById ? null : ' '}
         {namedById && !compact ? null : <span className="protein-picker__id">{selected?.id}</span>}
         <span className="protein-picker__caret" aria-hidden="true" />
       </button>

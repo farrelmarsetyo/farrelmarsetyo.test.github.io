@@ -11,7 +11,7 @@ import { loadBundledModel } from '../data';
 import type { GoEngine } from '../engine';
 import type { GoModel } from '../types';
 import type { SimCommand, SimEvent, Snapshot } from './protocol';
-import type { WorkerLike } from './SimClient';
+import type { WorkerLike, WorkerTrouble } from './SimClient';
 import { SimHost } from './SimHost';
 import type { SimHostEnv } from './SimHost';
 
@@ -157,11 +157,24 @@ export class LoopbackWorker implements WorkerLike {
     this.sent.push(message);
     if (!this.terminated) this.host.handle(message);
   }
-  addEventListener(_type: 'message', listener: (event: { data: SimEvent }) => void): void {
-    this.listeners.add(listener);
+  /** Listeners for 'error' and 'messageerror': see fail(). */
+  private troubleListeners = new Set<(event: WorkerTrouble) => void>();
+
+  addEventListener(type: 'message', listener: (event: { data: SimEvent }) => void): void;
+  addEventListener(type: 'error' | 'messageerror', listener: (event: WorkerTrouble) => void): void;
+  addEventListener(type: string, listener: ((event: { data: SimEvent }) => void) | ((event: WorkerTrouble) => void)): void {
+    if (type === 'message') this.listeners.add(listener as (event: { data: SimEvent }) => void);
+    else this.troubleListeners.add(listener as (event: WorkerTrouble) => void);
   }
-  removeEventListener(_type: 'message', listener: (event: { data: SimEvent }) => void): void {
-    this.listeners.delete(listener);
+  removeEventListener(type: 'message', listener: (event: { data: SimEvent }) => void): void;
+  removeEventListener(type: 'error' | 'messageerror', listener: (event: WorkerTrouble) => void): void;
+  removeEventListener(type: string, listener: ((event: { data: SimEvent }) => void) | ((event: WorkerTrouble) => void)): void {
+    if (type === 'message') this.listeners.delete(listener as (event: { data: SimEvent }) => void);
+    else this.troubleListeners.delete(listener as (event: WorkerTrouble) => void);
+  }
+  /** What a browser does when the worker's file cannot be fetched, or something in the worker throws. */
+  fail(message?: string): void {
+    for (const listener of [...this.troubleListeners]) listener({ message });
   }
   terminate(): void {
     this.terminated = true;

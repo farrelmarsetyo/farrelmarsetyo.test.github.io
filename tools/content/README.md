@@ -40,3 +40,27 @@ Rules that the tests hold in place:
 5. **Adding a label or a group of labels:** add it to `DEFAULT_WORDING` in
    `defaults.ts` and to `my-site/wording.yml`. `wording.test.ts` fails if the two
    differ. The type `Wording` follows automatically.
+6. **The words of the report are quoted elsewhere.** `my-site/START-HERE.md` tells
+   Farrel to look for the headings in `SUMMARY_HEADINGS` (`report.ts`), and
+   `tools/build/publish-report.sh` recognises the report by two of them.
+   `report.test.ts` fails if START-HERE, the workflow and the report disagree.
+
+What a slip gives, so that a new check fits in with the others:
+
+- **Stops the build (`error`)**: a file that cannot be read at all (a Tab, a line
+  that does not line up, a colon in an unquoted title, a missing closing quote,
+  a missing `---`, an empty file), a date that is not a date, an unknown `type`,
+  a missing title. One such file stops the whole site on purpose: the red cross
+  is how Farrel finds out.
+- **Falls back (`warning`)**: every setting that is missing or has a value that
+  is not allowed, a label that is missing, a picture that is not there (grey
+  placeholder), a featured item that does not exist, curly quotes around a
+  value (read without them), a CV that is not a PDF, a filled-in template.
+- **Guessed and said (`todo` / `note`)**: a CV under another name or in another
+  folder, a file whose ending is not `.md`, an item in a folder that does not
+  match its `type`, a web address without `https://`.
+
+`yamlRead.ts` first lets the YAML library try. When that fails, `diagnose()`
+looks for the slips people really make (`knownSlip`: text under `bio: >` not
+indented, a dash with no space after it, `title:A`, a list line without its
+dash) before it falls back to describing the library's own complaint.

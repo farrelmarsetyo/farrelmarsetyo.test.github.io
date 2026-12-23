@@ -90,16 +90,36 @@ src/
                 calibration/results/foldthisone.json records how well that works.
 tools/
   content/      reads my-site/, validates, writes friendly messages, resizes images
-  build/        checks the size of the JavaScript needed to open the site and
-                writes 404.html (a copy of the start page) so that /view/<id>/
-                and item addresses open on GitHub Pages
-  prerender/    writes an HTML file for every route
+  build/        checks the size of the JavaScript needed to open the site,
+                writes 404.html (a copy of the start page) so that any address
+                opens on GitHub Pages, and writes the plain-language report of
+                a publishing run (publish-report.sh)
+  prerender/    writes an HTML file for every route, with its title,
+                description, link-preview picture and schema.org Person
   structures/   builds the bundled protein models from PDB files
 ```
 
 - Vite, React, TypeScript strict, Three.js, Mol*. Static output for GitHub
   Pages. No backend, no tracking, no cookies (localStorage for theme, column
   width and challenge best time only).
+- Publishing: `.github/workflows/publish.yml` ("Publish the site") builds on
+  every push to main and deploys `dist/`; `checks.yml` runs the tests on pull
+  requests only. A failed build must never deploy. The site must work at `/`
+  and under a repository path: the base path is `SITE_BASE_PATH` and the
+  address is `SITE_ADDRESS`, both given by GitHub Pages in the workflow.
+- `START-HERE.md` quotes the headings of the publishing report ("The site was
+  updated", "The site was NOT updated", "What to fix", "Mistakes to fix",
+  "Warnings", "Still to do"). They come from `tools/build/publish-report.sh`
+  and `tools/content/report.ts`; change them together.
+- The repository is public. TODO hides a thing from the site, not from GitHub;
+  `START-HERE.md` says so and must keep saying it.
+- The menu column shows whole sentences of the bio, about three lines
+  (`src/parts/Identity/bioLead.ts`), with "More" for the rest. Never cut it in
+  the middle of a sentence.
+- A link the build knows is dead is never published (`settleLinks` in
+  `tools/content/markdown.ts`); the warning says what was done instead.
+- View mode takes its colours from `src/viewer/colour.ts`, never from Mol*'s
+  own palettes. Ask `src/state/webgl.ts` before importing any 3D chunk.
 - Name, bio and content render before any 3D code loads. Initial JavaScript
   (without the lazy 3D chunks) stays under 200 KB gzipped. `npm run build`
   checks this.

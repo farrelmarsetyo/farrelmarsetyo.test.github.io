@@ -143,6 +143,66 @@
   border-color: var(--line);
 }
 
+/* A phone on its side (a low window in which the strip is as wide as the
+   screen): the protein the game is played on has little room, so the strip
+   is made lower. Everything that is a number goes on one row with the title
+   and the Stop button (the score, the pairs locked, the goal, the time);
+   under it the instruction, then the bar.
+   The strip always keeps the height its content needs: nothing in it is
+   ever cut off or scrolled out of sight. In a window too low for the
+   protein and the strip together, the whole site scrolls (Shell.css).
+   From 840px wide the strip sits in a narrow column between the name and
+   "Get started", where one row would not fit: there it keeps its usual shape. */
+@media (height < 500px) and (width >= 634px) and (width < 840px) {
+  .challenge-panel--strip {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  /* The two groups dissolve, so that their pieces can share one row. */
+  .challenge-panel--strip .challenge-panel__head,
+  .challenge-panel--strip .challenge-panel__progress {
+    display: contents;
+  }
+
+  .challenge-panel--strip .challenge-panel__title {
+    order: 1;
+  }
+
+  .challenge-panel--strip .challenge-panel__percent {
+    order: 2;
+  }
+
+  .challenge-panel--strip .challenge-panel__locked {
+    order: 3;
+  }
+
+  .challenge-panel--strip .challenge-panel__goal-label {
+    order: 4;
+    margin-left: 0;
+  }
+
+  .challenge-panel--strip .challenge-panel__time,
+  .challenge-panel--strip .challenge-panel__new-best {
+    order: 5;
+  }
+
+  .challenge-panel--strip .challenge-panel__stop {
+    order: 6;
+  }
+
+  .challenge-panel--strip .challenge-panel__instruction,
+  .challenge-panel--strip .challenge-panel__foot {
+    order: 7;
+    flex: 0 0 100%;
+  }
+
+  .challenge-panel--strip .challenge-panel__track {
+    order: 8;
+  }
+}
+
 .challenge-panel--strip .challenge-panel__button {
   min-height: var(--touch-height);
 }

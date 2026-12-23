@@ -1,10 +1,20 @@
-// Makes links such as /view/1UBQ/ work on GitHub Pages.
+// Makes links such as /view/4HHB/ work on GitHub Pages.
 //
 // GitHub Pages only serves files that exist. An address without a file of its
-// own (the molecule viewer's /view/<any PDB id>/, a mistyped address) gets the
-// file "404.html" instead, if there is one. So the build writes 404.html as a
-// copy of the site's start page: the site starts, reads the address, and shows
-// the viewer with that entry (or its own "page not found" text).
+// own (the molecule viewer with a PDB id the site has no page for, a mistyped
+// address) gets the file "404.html" instead, if there is one. So the build
+// writes 404.html as the site's page with nothing drawn in it yet: the site
+// starts, reads the address, and shows the viewer with that entry (or its own
+// "page not found" text).
+//
+// Two steps:
+//  1. notFoundPage() (here) puts a copy of the start page next to it while
+//     Vite builds, and checks afterwards that the file is there.
+//  2. The prerenderer (tools/prerender/prerenderSite.ts) then gives it its own
+//     title and, with undrawnPageHtml() below, the "page not found" text for
+//     browsers without JavaScript. The part the site draws into stays EMPTY in
+//     this one file: the address is not known until the browser asks, and
+//     anything drawn beforehand would flash before the viewer appears.
 //
 // Without this file such a link shows GitHub's grey error page.
 
@@ -14,6 +24,28 @@ import type { Plugin } from 'vite';
 
 /** The file a static host serves for an address it has no file for. */
 export const NOT_FOUND_FILE = '404.html';
+
+/** The element the site draws itself into, as index.html has it: empty. */
+export const EMPTY_ROOT = '<div id="root"></div>';
+
+/**
+ * A page that the site draws itself, from the address, once it runs: the
+ * site's page with nothing drawn in it (`shell`) stays as it is, and
+ * `staticBody` (a page as HTML) is added for browsers that do not run
+ * JavaScript. Such a browser shows it; every other browser skips it.
+ * 404.html is made this way (with the "page not found" page), and so are the
+ * molecule viewer's pages (with the start page).
+ * Returns null when `shell` is not the site's page.
+ */
+export function undrawnPageHtml(shell: string, staticBody: string): string | null {
+  if (!shell.includes(EMPTY_ROOT)) return null;
+  // The page may hold a <noscript> of its own (the sentence in place of the protein, ProteinStage.tsx).
+  // One <noscript> cannot sit inside another: a browser that runs JavaScript ends the outer one at the
+  // first </noscript> it meets and would draw the rest of the page as a stray second copy. Here the whole
+  // page is already for browsers without JavaScript, so the inner tags go and what they held stays.
+  const body = staticBody.replace(/<\/?noscript\b[^>]*>/gi, '');
+  return shell.replace(EMPTY_ROOT, () => `${EMPTY_ROOT}\n    <noscript>${body}</noscript>`);
+}
 
 export interface BuiltFile {
   type: string;

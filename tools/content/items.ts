@@ -7,9 +7,9 @@ import type { ItemDate, ItemType, SiteLink } from '../../src/content/types.ts';
 import { parseDate } from './dates.ts';
 import type { Wording } from './defaults.ts';
 import type { MessageList } from './messages.ts';
-import { andList, didYouMean, hasTodo } from './text.ts';
-import { LINK_HELP, linkTrouble, toLink, toYesNo } from './values.ts';
-import { hashHelp, readYaml, trailingNoteHelp, trailingNotes } from './yamlRead.ts';
+import { TODO_CAPITALS_HELP, andList, didYouMean, hasTodo, isOnlyTodo, looksLikeTodo } from './text.ts';
+import { LINK_HELP, linkTrouble, linksAsText, toLink, toYesNo } from './values.ts';
+import { curlyQuoted, curlyQuotesHelp, hashHelp, readYaml, trailingNoteHelp, trailingNotes } from './yamlRead.ts';
 import type { YEntry, YMap } from './yamlRead.ts';
 
 export const ITEM_FIELDS = [
@@ -43,7 +43,15 @@ export function splitFile(sourceText: string): SplitFile {
   const lines = sourceText.replace(/^\uFEFF/, '').split(/\r?\n/);
   let start = 0;
   while (start < lines.length && lines[start].trim() === '') start++;
-  if (start >= lines.length || !/^-{3,}\s*$/.test(lines[start])) {
+  if (start >= lines.length) {
+    return {
+      ok: false,
+      line: 1,
+      text:
+        'this file is empty. Open a file of the same kind in the _templates folder, copy everything in it, and paste it here. If the file was made by accident, delete it (open it, press the three dots at the top right, then "Delete file").',
+    };
+  }
+  if (!/^-{3,}\s*$/.test(lines[start])) {
     return {
       ok: false,
       line: 1,
@@ -70,6 +78,26 @@ export function splitFile(sourceText: string): SplitFile {
   };
 }
 
+/**
+ * A second block of details further down the text: a template pasted twice,
+ * or two items in one file. Returns the line (counting from 0 within the
+ * text) where it starts, or null.
+ */
+export function secondDetailsBlock(body: string): number | null {
+  const lines = body.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^-{3,}\s*$/.test(lines[i])) continue;
+    let end = i + 1;
+    let named = 0;
+    while (end < lines.length && !/^-{3,}\s*$/.test(lines[end])) {
+      if (/^(title|type|date)\s*:/i.test(lines[end])) named++;
+      end++;
+    }
+    if (end < lines.length && named >= 2) return i;
+  }
+  return null;
+}
+
 export type DetailsResult = { ok: true; map: YMap | null } | { ok: false };
 
 /** Reads the details block. Reports a problem as an error and returns ok: false. */
@@ -81,6 +109,7 @@ export function readDetails(split: Extract<SplitFile, { ok: true }>, msgs: Messa
   }
   // "type: igem # keep": the note is part of the value. Said before the message about the value itself.
   for (const found of trailingNotes(parsed.root)) msgs.warning(trailingNoteHelp(found), found.line);
+  for (const found of curlyQuoted(parsed.root)) msgs.warning(curlyQuotesHelp(found), found.line);
   if (parsed.root === null) return { ok: true, map: null };
   if (parsed.root.kind !== 'map') {
     msgs.error(
@@ -108,11 +137,13 @@ export function knownEntries<T extends string>(
     const name = names.find((n) => n.toLowerCase() === entry.key.toLowerCase());
     if (!name) {
       let hint = didYouMean(entry.key, names);
-      if (hint === '' && (names as readonly string[]).includes('links')) {
+      if ((names as readonly string[]).includes('links')) {
         let above = entry.line - 2;
-        while (above >= 0 && sourceLines[above].trim() === '') above--;
+        while (above >= 0 && /^\s*(#.*)?$/.test(sourceLines[above])) above--;
         const aboveText = above >= 0 ? sourceLines[above] : '';
-        if (/^\s+\S/.test(aboveText) || /^links:\s*$/.test(aboveText)) {
+        // Straight under "links:" it is a link that lost its two spaces, whatever its name looks like.
+        const underLinks = /^links:\s*$/.test(aboveText);
+        if (underLinks || (hint === '' && /^\s+\S/.test(aboveText))) {
           hint = ' If it is one of the links, put two spaces at the start of the line so it sits under "links".';
         }
       }
@@ -165,6 +196,9 @@ export function textField(
   }
   if (value === '') return { state: 'missing' };
   if (hasTodo(value)) return { state: 'todo', line: entry.line };
+  if (looksLikeTodo(value)) {
+    msgs.warning(`"${name}" starts with "${value.slice(0, 5).trim()}" and is shown on the site as written. ${TODO_CAPITALS_HELP}`, entry.line);
+  }
   return { state: 'ok', value, line: entry.line };
 }
 
@@ -218,6 +252,18 @@ export function readItem(
   }
   const details = readDetails(split, msgs);
   if (!details.ok) return { state: 'broken' };
+
+  // One file is one item. A second block of details (a template pasted twice)
+  // would be shown as text, "title: ..." and all: leave it off and say so.
+  let body = split.body;
+  const second = secondDetailsBlock(body);
+  if (second !== null) {
+    msgs.warning(
+      `a second block of details (--- lines with title, type and date between them) starts here. One file holds one item, so I read only the first block, and everything from this line down is left off the page. If it is a second item, move it into a file of its own; if it was pasted by accident, delete it.`,
+      split.bodyFirstLine + second,
+    );
+    body = body.split(/\r?\n/).slice(0, second).join('\n');
+  }
 
   const sourceLines = source.split(/\r?\n/);
   const entries = knownEntries(details.map, ITEM_FIELDS, msgs, sourceLines) as Map<string, YEntry>;
@@ -341,12 +387,10 @@ export function readItem(
   if (linksEntry) {
     const value = linksEntry.value;
     if (value.kind === 'text') {
-      if (hasTodo(value.value)) fieldTodo('links', linksEntry.line, 'no links are shown');
+      // Only "links: TODO" is a placeholder; a text with TODO somewhere in it is a group that went wrong.
+      if (isOnlyTodo(value.value)) fieldTodo('links', linksEntry.line, 'no links are shown');
       else if (value.value !== '') {
-        msgs.warning(
-          '"links" should be followed by one indented line per link, like this:  Paper: https://doi.org/...  (two spaces at the start). No links are shown for now.',
-          linksEntry.line,
-        );
+        msgs.warning(linksAsText(value, 'Paper: https://doi.org/...'), linksEntry.line);
       }
     } else if (value.kind === 'list') {
       msgs.warning(
@@ -356,6 +400,10 @@ export function readItem(
     } else {
       for (const entry of value.entries) {
         if (entry.key === '') continue;
+        const twin = value.entries.find((e) => e !== entry && e.key === entry.key && e.line < entry.line);
+        if (twin) {
+          msgs.warning(`there are two links called "${entry.key}" (also on line ${twin.line}), and both are shown. Give one of them another name, or delete it.`, entry.line);
+        }
         if (entry.value.kind !== 'text') {
           msgs.warning(
             `the link "${entry.key}" should be one address on the same line. ${LINK_HELP}`,
@@ -396,7 +444,7 @@ export function readItem(
     // Still a draft: say so once, and list everything that is waiting.
     const waiting = [...needs, ...absent];
     const others = todoFields.filter((f) => !waiting.includes(f));
-    const bodyTodo = hasTodo(split.body);
+    const bodyTodo = hasTodo(body);
     const rest = [...others, ...(bodyTodo ? ['the text'] : [])];
     msgs.todo(
       andList(waiting),
@@ -446,7 +494,7 @@ export function readItem(
       pdbId,
       featured,
       featuredLine: featuredEntry?.line,
-      body: split.body,
+      body,
       bodyFirstLine: split.bodyFirstLine,
     },
   };

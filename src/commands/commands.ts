@@ -16,7 +16,7 @@
  * of the site and touches nothing, so it can be tested without a browser.
  * listCommands() collects those from the real site and calls it.
  */
-import { countLabel, featuredItems, fill, itemSearchText, metaLine, pages, sectionName, site, typeName, visibleItems, visibleSections, wording } from '../content';
+import { countLabel, featuredItems, fill, htmlToText, itemSearchText, metaLine, pageSearchText, pages, sectionName, site, typeName, visibleItems, visibleSections, wording } from '../content';
 import type { MenuSection, PageHeading, SiteItem, SiteLink, ThemeChoice } from '../content';
 import { fromViewerDetail } from '../content/customFoldWording';
 import { VIEW_MODE_AVAILABLE, isPdbId, leaveViewer, openViewer, router, showInViewer } from '../routing';
@@ -74,6 +74,12 @@ export interface CommandInput {
   sections: readonly MenuSection[];
   /** The headings of the About page ([] when About is not shown). */
   aboutHeadings: readonly PageHeading[];
+  /**
+   * The words of the About and Contact pages, so that typing a word from
+   * their text finds them. About: by heading id, and '' for what stands above
+   * the first heading (see pageSearchText). Left out: only names and headings are searched.
+   */
+  pageText?: { about?: Readonly<Record<string, string>>; contact?: string };
   /** Every item a visitor can reach, newest first. */
   items: readonly SiteItem[];
   /** The featured items, in their order. */
@@ -148,6 +154,8 @@ export function buildCommands(input: CommandInput, actions: CommandActions): Com
       group: 'pages',
       title: section.name,
       detail: section.id === 'home' || section.count === 0 || section.id === 'about' || section.id === 'contact' ? undefined : countLabel(section.count),
+      // The text of the page itself: "the command palette searches all content".
+      keywords: section.id === 'about' ? input.pageText?.about?.[''] : section.id === 'contact' ? input.pageText?.contact : undefined,
       suggested: true,
       run: () => actions.go(section.path),
     });
@@ -159,6 +167,8 @@ export function buildCommands(input: CommandInput, actions: CommandActions): Com
         group: 'pages',
         title: heading.text,
         detail: section.name,
+        // What stands under this heading: "Japanese" leads to "Languages".
+        keywords: input.pageText?.about?.[heading.id],
         run: () => actions.go(section.path, heading.id),
       });
     }
@@ -360,6 +370,17 @@ export const siteActions: CommandActions = {
   setSingleKeys: (on) => shortcutSettings.setState({ singleKeys: on }),
 };
 
+/** The words of About and Contact. Worked out once: the pages do not change while the site is open. */
+let pageWordsKept: CommandInput['pageText'];
+function pageWords(): CommandInput['pageText'] {
+  pageWordsKept ??= {
+    about: pageSearchText(pages.about.html),
+    // Contact also lists the links: their names and addresses are words a visitor may type.
+    contact: `${htmlToText(pages.contact.html)} ${site.settings.links.map((link) => `${link.name} ${link.address}`).join(' ')}`.trim(),
+  };
+  return pageWordsKept;
+}
+
 /** What the site looks like right now, as buildCommands() wants it. */
 export function currentInput(): CommandInput {
   const sections = visibleSections();
@@ -370,6 +391,7 @@ export function currentInput(): CommandInput {
   return {
     sections,
     aboutHeadings: sections.some((section) => section.id === 'about') ? pages.about.headings : [],
+    pageText: pageWords(),
     items: visibleItems(),
     featured: featuredItems(),
     links: site.settings.links,

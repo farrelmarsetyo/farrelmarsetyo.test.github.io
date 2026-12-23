@@ -36,6 +36,11 @@ toolbar:
   shortcut-mac: ⌘K
   shortcut-other: Ctrl K
   label: Menu tools
+  # On a phone the small buttons show words instead of signs: the three
+  # names above, except that the filter button shows this shorter word so
+  # the row fits. Keep it a word that is also in "filter-menu" (voice
+  # control looks for the word that is on the screen).
+  filter-short: Filter
 
 
 # The menu column.
@@ -48,7 +53,7 @@ toolbar:
 # headings-one and headings-many say what the number next to About counts.
 # "cv" is the link to your CV under your bio (shown once files/cv.pdf exists).
 # bio-more and bio-less are the small button under your bio: the bio shows
-# its first three lines, "More" opens the rest and "Less" closes it again.
+# its first sentences, "More" opens the rest and "Less" closes it again.
 menu:
   label: Site menu
   nothing-found: Nothing in the menu matches "{query}".
@@ -69,6 +74,8 @@ menu:
 # meta-line is the small grey line on a card: {type} is the kind of item,
 # {date} its date. browser-title is the name of the browser tab: {page} is
 # the page that is open, {name} is your name.
+# go-home is the button on the "page not found" page: {home} is the name
+# of the Home section in the menu.
 content:
   label: Content
   all-categories: All
@@ -78,7 +85,7 @@ content:
   sort-newest: Newest first
   sort-oldest: Oldest first
   sort-a-z: A to Z
-  search-placeholder: Search projects and papers
+  search-placeholder: Search all items
   nothing-found: Nothing matches "{query}".
   clear-search: Clear search
   count-one: "{count} item"
@@ -103,9 +110,13 @@ content:
   nothing-yet: Nothing to show here yet.
   page-not-found: Page not found
   page-not-found-text: There is nothing at this address. It may have been moved or renamed.
-  go-home: Go to the start page
+  go-home: Go to {home}
   meta-line: "{type} · {date}"
   browser-title: "{page} · {name}"
+  # The heading of the start page. It is not shown on screen: search
+  # engines and screen readers read it. {name} is your name, {page} the
+  # name of the Home section in the menu.
+  home-heading: "{name}: {page}"
 
 
 # The names of the kinds of item, as written in the small grey line of a
@@ -135,9 +146,9 @@ theme:
 # {protein} becomes the name of a protein, {query} what was typed.
 palette:
   title: Search and commands
-  placeholder: Type to search, or pick a command
+  placeholder: Search or pick a command
   group-pages: Pages
-  group-items: Projects and papers
+  group-items: Items
   group-proteins: Proteins
   group-actions: Actions
   fold-protein: Fold {protein}
@@ -215,7 +226,9 @@ accessibility:
 
 
 # The small signs the site uses in place of icons. Each is one or a few
-# characters in the site's own typeface. They are decoration: screen
+# characters in the site's own typeface. Use only characters that are on
+# an ordinary keyboard: the typefaces do not have arrows such as ↗, and a
+# phone would draw one as a coloured picture. They are decoration: screen
 # readers skip them and read the label next to them instead.
 # Keep the double quotes around every sign.
 #   collapsed, expanded   in front of a menu section that can be opened
@@ -231,13 +244,13 @@ signs:
   collapsed: "[+]"
   expanded: "[-]"
   back: "<-"
-  external: "↗"
+  external: "->"
   close: "×"
   prompt: ">"
   hide-sidebars: "<->"
   expand-all: "++"
   collapse-all: "--"
-  filter: "/"
+  filter: "~"
 
 
 # The protein in the middle of the page.
@@ -247,14 +260,17 @@ signs:
 protein:
   label: Folding simulation
   description: "A live simulation of {name}: a chain of {n} beads, one per amino acid, folding into its known shape."
-  keyboard-help: Arrow keys turn the protein. Plus and minus zoom in and out. 0 or Home resets the view. Escape lets go of a residue.
+  keyboard-help: Arrow keys turn the protein. Plus and minus zoom in and out. 0 or Home resets the view. To pull a residue, choose it with [ and ], then hold Shift and press an arrow key; let go of Shift to let go of the residue.
   loading: Loading the protein…
-  no-webgl: This browser cannot show the live 3D view.
+  no-webgl: The live 3D view needs WebGL, which this browser does not have or has switched off. This is a still drawing of the folded protein. Everything else on the site works.
   failed: The 3D view could not be loaded. Check the connection and reload the page.
   protein-failed: This protein could not be loaded. Check the connection and choose it again.
   residue: "{name} {number}"
   play-folding: Play folding
   picture-label: "Drawing of {name} in its folded shape: a chain of {n} amino acids."
+  # Shown in the middle of the page, in place of the protein, to a visitor
+  # whose browser has JavaScript switched off (nothing can move there).
+  no-script: The protein that folds here needs JavaScript, which is switched off in this browser. Everything written on the site is still here to read.
 
 
 # The everyday names of the four proteins that come with the site, as they
@@ -334,6 +350,10 @@ challenge:
   best: Best {time}
   instruction: "Drag the two ringed ends of a dashed line together and hold them: the pair locks. The clock starts with your first pull."
   locked: "Pairs locked: {count}"
+  # "score" is the game's own count next to its bar. It moves more
+  # steadily than the live "% folded" over the protein, so it has its
+  # own word.
+  score: Score {percent}%
   goal: Goal {percent}%
   new-best: New best
   again: Try again
@@ -388,11 +408,11 @@ viewer:
   simplified-note: This structure is very large, so only a simple outline of its chains is drawn. The drawing style cannot be changed for it.
   no-b-factors-note: This entry has no B-factors, so this colouring shows a single colour.
   # What the middle column says. "empty" is shown before a structure is
-  # chosen. It mentions the field named by pdb-id-label above: if you
-  # rename that label, change the words here too. "empty-sidebars-hidden"
+  # chosen. It mentions the field named by pdb-id-label and the button
+  # named by "load" above: if you rename those, change the words here too. "empty-sidebars-hidden"
   # takes its place while the side columns are hidden (the field is in
   # one of them); {button} is the name of the button that shows them again.
-  empty: Type the PDB id of a structure (4 characters, for example 1UBQ) into the PDB id field and press the button next to it. Almost every entry of the Protein Data Bank can be shown. A few are too large for a browser.
+  empty: Type the PDB id of a structure (4 characters, for example 1UBQ) into the PDB id field and press "Load". Almost every entry of the Protein Data Bank can be shown. A few are too large for a browser.
   empty-sidebars-hidden: The viewer is empty. Press "{button}" to get the PDB id field back.
   # While a structure is on its way: first its file is fetched, then (the
   # first time only) the viewer itself is loaded, then the picture is
@@ -427,13 +447,13 @@ viewer:
   # Shown when a structure cannot be loaded. Each says what happened and
   # what to do next. {megabytes} is the size of the file. show-anyway and
   # try-again are the buttons under these messages.
-  error-invalid-id: I can't use "{id}" as a PDB id. A PDB id has 4 characters and starts with a digit, for example 1UBQ.
+  error-invalid-id: "\"{id}\" is not a PDB id. A PDB id has 4 characters and starts with a digit, for example 1UBQ."
   error-not-found: The Protein Data Bank has no entry called {id}. Check the id and try again.
-  error-network: I could not reach the Protein Data Bank. Check the internet connection and try again.
-  error-too-large-can-show: "{id} is a very large structure. I can show a simple outline of its chains; that takes a little longer to load."
+  error-network: The Protein Data Bank could not be reached. Check the internet connection and try again.
+  error-too-large-can-show: "{id} is a very large structure. A simple outline of its chains can be shown; that takes a little longer to load."
   error-too-large-size: The file is about {megabytes} MB.
   error-too-large-refused: "{id} is too large to show in a browser. Open it at the Protein Data Bank instead, or try a smaller structure."
-  error-not-a-structure: What the Protein Data Bank sent for {id} is not a structure file I can read. Try again, or try another id.
+  error-not-a-structure: What the Protein Data Bank sent for {id} is not a structure file that can be read here. Try again, or try another id.
   error-no-webgl: This browser cannot show 3D structures. You can still open {id} at the Protein Data Bank.
   error-viewer-failed: The viewer could not be loaded. Check the internet connection and try again.
   show-anyway: Show the outline
@@ -450,7 +470,7 @@ viewer:
   # that come with the site (their settings were measured, not estimated).
   fold-this-one-hint-bundled: This protein comes with the site, so it folds with the settings that were measured for it.
   fold-building: Building the model…
-  fold-failed: I could not build a folding model from {id}. The structure is still here in the viewer.
+  fold-failed: A folding model could not be built from {id}. The structure is still here in the viewer.
   cannot-fold-no-protein: This one cannot be folded here, because the entry has no protein chain.
   cannot-fold-multiple-chains: This one cannot be folded here, because it has {chains} protein chains and the simulation folds a single chain.
   cannot-fold-too-long: This one cannot be folded here, because its chain has {residues} residues and the simulation takes at most {limit}.
@@ -463,11 +483,11 @@ viewer:
   cannot-fold-missing-atom: This one cannot be folded here, because one of its residues has no position for its alpha carbon atom in this entry, and the simulation needs that atom of every residue.
   cannot-fold-nucleic-acid: This one cannot be folded here, because its protein chain comes together with DNA or RNA and the simulation folds a protein chain on its own.
   cannot-fold-too-large: This one cannot be folded here, because the structure is far larger than a single chain of {limit} residues.
-  cannot-fold-other: This one cannot be folded here, because I could not build a folding model from its file.
+  cannot-fold-other: This one cannot be folded here, because a folding model could not be built from its file.
   # Shown when the site could not find out whether the structure can be
   # folded, because a part of the site did not load. fold-check-again is
   # the button next to it.
-  fold-check-failed: I could not check whether this one can be folded here, because a part of this site did not load. Check the internet connection and check again.
+  fold-check-failed: Whether this one can be folded here could not be checked, because a part of this site did not load. Check the internet connection and check again.
   fold-check-again: Check again
   #
   # ---- After "Fold this one": the folding simulation of that protein ----
@@ -518,3 +538,23 @@ months:
   october: October
   november: November
   december: December
+
+
+# What search engines and link previews show for a page: the grey lines
+# under the title when a link to the site is pasted into WhatsApp,
+# LinkedIn, Slack or an email. Nothing here is shown on the site itself.
+# Your name, tagline and bio (settings.yml) describe the start page, and
+# an item's "summary" describes that item; these are for the other pages.
+# section-description is for a menu section: {section} is its name in the
+# menu, {name} is your name, {titles} are the titles of its items.
+# item-description is used for an item that has no summary yet.
+# viewer-description is for a link to a structure in the molecule viewer;
+# {id} is the PDB id. viewer-empty-description is for a link to the viewer
+# with no structure chosen. picture-alt describes the preview picture for people who
+# cannot see it; {title} is the title of the page.
+sharing:
+  section-description: "{section}: {titles}. {name}."
+  item-description: "{type} by {name}, {date}."
+  viewer-description: The structure {id} from the Protein Data Bank, in the molecule viewer on the site of {name}.
+  viewer-empty-description: A molecule viewer for any structure of the Protein Data Bank, on the site of {name}.
+  picture-alt: "{title}: a card with a line drawing of a folded protein chain."

@@ -7,6 +7,11 @@
 //  - Links to other pages of this site ("/about/") get the site's base path in front.
 //  - A link that is none of these ("igem-2025", "../about", "#no-such-heading")
 //    would lead nowhere: it is handed back so the loader can say so.
+//  - A link the loader can only judge once every page is known (a page of this
+//    site, a file, an address that is not complete) carries a key until then.
+//    settleLinks() then keeps it, gives it the address that was meant, or
+//    leaves the words without a link. A link the build knows is dead is never
+//    published.
 //  - A paragraph, list item, heading or table row that contains the word TODO
 //    is left out, and reported so it can be listed under "Still to do".
 //  - Headings get an id so they can be linked to (/about/#education). An id
@@ -14,7 +19,8 @@
 
 import MarkdownIt from 'markdown-it';
 import type { PageHeading, SiteImage } from '../../src/content/types.ts';
-import { hasTodo, preview } from './text.ts';
+import { hasTodo, looksLikeTodo, preview } from './text.ts';
+import { doiOf, isBareWebAddress } from './values.ts';
 
 export interface DroppedText {
   /** Line in the file, counting from 1. */
@@ -33,7 +39,7 @@ export interface DroppedText {
  * makes up while running never look like that, and the menu's own rows have
  * two hyphens in a row ("menu--about", see src/parts/NavTree/treeModel.ts).
  */
-export const RESERVED_IDS: readonly string[] = ['content', 'root', 'site-menu', 'site-sheet'];
+export const RESERVED_IDS: readonly string[] = ['content', 'fold-readout-percent', 'fold-readout-phase', 'root', 'site-menu', 'site-sheet'];
 
 /** How a link to another website is marked: the words come from wording.yml. */
 export interface ExternalLinkMark {
@@ -63,15 +69,56 @@ export interface RenderResult {
   /** The "## headings", in order. */
   headings: PageHeading[];
   dropped: DroppedText[];
-  /** Links to files/… that do not exist. */
-  missingFiles: { name: string; line?: number }[];
+  /** Links to files/… that do not exist. `key`: see settleLinks. */
+  missingFiles: { name: string; line?: number; key: string }[];
   /** Links to other pages of this site, as typed ("/about/#education"). */
-  siteLinks: { href: string; line?: number }[];
+  siteLinks: { href: string; line?: number; key: string }[];
   /** Links that are neither a full address nor start with / ("igem-2025", "../about/"): they lead nowhere. */
-  relativeLinks: { href: string; line?: number }[];
+  relativeLinks: { href: string; line?: number; key: string }[];
   /** Links to a heading of the same text ("#results") that the text does not have. */
   missingAnchors: { hash: string; line?: number; known: string[] }[];
+  /** Slips that leave odd signs on the page: see TextSlip. */
+  slips: TextSlip[];
 }
+
+/**
+ * Something in a text that is shown on the page as typed, signs and all,
+ * although it was clearly meant as something else:
+ *  - 'unread': a link or picture whose round brackets could not be read
+ *    ("[poster](files/my poster.pdf)": an address cannot contain spaces);
+ *  - 'heading': "##Results", a heading without the space after the # signs;
+ *  - 'todo': a paragraph that starts "To do:" in small letters.
+ */
+export interface TextSlip {
+  kind: 'unread' | 'heading' | 'todo';
+  /** The piece of text in question. */
+  text: string;
+  line?: number;
+}
+
+/** "![The gel](Gel Photo 1.jpg)": a picture whose file name has spaces in it. */
+const SPACED_PICTURE = /(!\[[^\]\n]*\]\()([^()<>\n]*\s[^()<>\n]*)(\))/g;
+
+/**
+ * A picture name with spaces ("WhatsApp Image 2025-01-01.jpeg") works after
+ * "image:" and "photo:", so it has to work inside a text too. Markdown only
+ * reads such a name between < and >, so they are put around it here. The
+ * lines stay the same lines, so line numbers in messages stay right.
+ * A title in quotes after the name (`![alt](name.jpg "a title")`) is kept.
+ */
+function prepare(body: string): string {
+  return body.replace(SPACED_PICTURE, (whole, open: string, target: string, close: string) => {
+    // The name may be followed by a title in quotes: ![alt](name.jpg "A title")
+    const titled = /^(.*?)(\s+(?:"[^"]*"|'[^']*'))$/.exec(target.trim());
+    const name = (titled ? titled[1] : target).trim();
+    const title = titled ? titled[2] : '';
+    if (!/\s/.test(name) || !isLocalImage(name)) return whole;
+    return `${open}<${name}>${title}${close}`;
+  });
+}
+
+/** A link or picture that Markdown did not understand and left as plain signs. */
+const UNREAD = /!?\[[^\]]*\]\([^)]*\)/;
 
 const md = new MarkdownIt({ html: false, linkify: true, typographer: false });
 
@@ -96,20 +143,6 @@ function withBase(href: string, base: string): string {
   return `${base.replace(/\/+$/, '')}${href}`;
 }
 
-/** Endings of file names: "cv.pdf" and "igem-2025.md" are files, not websites. */
-const FILE_ENDING = /\.(md|markdown|pdf|html?|jpe?g|png|webp|gif|svg|txt|docx?|pptx?|xlsx?|csv|zip|ya?ml)$/i;
-
-/**
- * "www.example.org" or "example.org/page": the address of another website
- * typed without https:// in front. (The links of settings.yml accept the same.)
- */
-function isBareWebAddress(href: string): boolean {
-  const host = href.split(/[/?#]/)[0];
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(host)) return false;
-  if (/^www\./i.test(host)) return true;
-  return /\.[a-z]{2,}$/i.test(host) && !FILE_ENDING.test(host);
-}
-
 /** mailto:, tel: and the like: left to the browser as typed. */
 function hasScheme(href: string): boolean {
   return /^[a-z][a-z0-9+.-]*:/i.test(href);
@@ -126,12 +159,56 @@ function tidyLink(token: Token): 'ok' | 'relative' | 'anchor' {
   // "//example.org/x": another website, in a form browsers understand. Left as typed.
   if (href.startsWith('//')) return 'ok';
   if (href.startsWith('#')) return 'anchor';
+  // "10.1234/abcd" or "doi:10.1234/abcd": a DOI as printed on the paper.
+  const doi = doiOf(decodeHref(href));
+  if (doi !== null) {
+    token.attrSet('href', `https://doi.org/${encodeURI(doi)}`);
+    return 'ok';
+  }
   if (hasScheme(href)) return 'ok';
   if (isBareWebAddress(href)) {
     token.attrSet('href', `https://${href}`);
     return 'ok';
   }
   return 'relative';
+}
+
+/** The attribute that carries a link's key until settleLinks() has dealt with it. */
+const KEY_ATTRIBUTE = 'data-link-check';
+let nextKey = 1;
+
+/** Gives a link a key of its own, so the loader can come back to it. */
+function keyFor(token: Token): string {
+  const key = `link${nextKey++}`;
+  token.attrSet(KEY_ATTRIBUTE, key);
+  return key;
+}
+
+/**
+ * Finishes the links that carry a key. `decide` is asked for each one:
+ *  - a text: the address the link gets instead of the one typed;
+ *  - null: the link leads nowhere, so its words are kept and the link is dropped;
+ *  - undefined: the link is fine as it is.
+ * No key is left in the HTML afterwards.
+ */
+export function settleLinks(html: string, decide: (key: string) => string | null | undefined): string {
+  if (!html.includes(KEY_ATTRIBUTE)) return html;
+  const keyed = new RegExp(`<a ([^>]*?) ?${KEY_ATTRIBUTE}="(link\\d+)"([^>]*)>([\\s\\S]*?)</a>`, 'g');
+  return html.replace(keyed, (_whole, before: string, key: string, after: string, words: string) => {
+    const decision = decide(key);
+    if (decision === null) return words;
+    let attributes = `${before}${after}`;
+    if (decision !== undefined) attributes = attributes.replace(/href="[^"]*"/, `href="${md.utils.escapeHtml(decision)}"`);
+    return `<a ${attributes}>${words}</a>`;
+  });
+}
+
+function decodeHref(href: string): string {
+  try {
+    return decodeURI(href);
+  } catch {
+    return href;
+  }
 }
 
 function localFile(href: string): string | null {
@@ -157,7 +234,7 @@ export function imagesIn(body: string): { name: string; alt: string; line?: numb
       if (token.children) walk(token.children);
     }
   };
-  walk(md.parse(body, {}));
+  walk(md.parse(prepare(body), {}));
   return found;
 }
 
@@ -323,8 +400,18 @@ function dropTodos(tokens: Token[], firstLine: number): { tokens: Token[]; dropp
 
 export function renderMarkdown(body: string, options: RenderOptions): RenderResult {
   const env = {};
-  const parsed = md.parse(body, env);
+  const parsed = md.parse(prepare(body), env);
   const { tokens, dropped } = dropTodos(parsed, options.firstLine);
+  const slips: TextSlip[] = [];
+  tokens.forEach((token, i) => {
+    if (token.type !== 'inline' || tokens[i - 1]?.type !== 'paragraph_open') return;
+    const first = token.map ? token.map[0] + options.firstLine : undefined;
+    token.content.split('\n').forEach((text, offset) => {
+      const glued = /^(#{2,6})([^\s#].*)$/.exec(text.trim());
+      if (glued) slips.push({ kind: 'heading', text: text.trim(), line: first === undefined ? undefined : first + offset });
+    });
+    if (looksLikeTodo(token.content)) slips.push({ kind: 'todo', text: preview(token.content), line: first });
+  });
   const headings: PageHeading[] = [];
   const missingFiles: RenderResult['missingFiles'] = [];
 
@@ -358,7 +445,7 @@ export function renderMarkdown(body: string, options: RenderOptions): RenderResu
         const href = attr(token, 'href');
         const file = localFile(href);
         if (kind === 'relative') {
-          relativeLinks.push({ href, line });
+          relativeLinks.push({ href, line, key: keyFor(token) });
         } else if (kind === 'anchor') {
           let hash = href.slice(1);
           try {
@@ -371,9 +458,9 @@ export function renderMarkdown(body: string, options: RenderOptions): RenderResu
           // Marked below, together with the other links of the same line.
         } else if (file !== null) {
           if (options.fileExists(file)) token.attrSet('href', `${options.base}files/${encodeURI(file)}`);
-          else missingFiles.push({ name: file, line });
+          else missingFiles.push({ name: file, line, key: keyFor(token) });
         } else if (isSitePage(href)) {
-          siteLinks.push({ href, line });
+          siteLinks.push({ href, line, key: keyFor(token) });
           token.attrSet('href', withBase(href, options.base));
         }
       }
@@ -400,6 +487,10 @@ export function renderMarkdown(body: string, options: RenderOptions): RenderResu
           }
         }
       }
+      if (token.type === 'text') {
+        const unread = UNREAD.exec(token.content);
+        if (unread) slips.push({ kind: 'unread', text: unread[0], line });
+      }
       if (token.children) {
         walk(token.children);
         markExternalLinks(token.children, options.external);
@@ -409,31 +500,31 @@ export function renderMarkdown(body: string, options: RenderOptions): RenderResu
   walk(tokens);
 
   const html = md.renderer.render(tokens, md.options, env).trim();
-  return { html, headings, dropped, missingFiles, siteLinks, relativeLinks, missingAnchors };
+  return { html, headings, dropped, missingFiles, siteLinks, relativeLinks, missingAnchors, slips };
 }
 
 export interface InlineResult {
   html: string;
-  /** Links to other pages of this site, as typed. */
-  siteLinks: string[];
+  /** Links to other pages of this site, as typed. `key`: see settleLinks. */
+  siteLinks: { href: string; key: string }[];
   /** Links that lead nowhere: not a full address, not starting with / ("igem-2025", "#heading"). */
-  relativeLinks: string[];
+  relativeLinks: { href: string; key: string }[];
 }
 
 /** One line of text with *emphasis* and [links](…), without a surrounding paragraph. */
 export function renderInlineText(text: string, base = '/', external?: ExternalLinkMark): InlineResult {
   const tokens = md.parseInline(text, {});
-  const siteLinks: string[] = [];
-  const relativeLinks: string[] = [];
+  const siteLinks: InlineResult['siteLinks'] = [];
+  const relativeLinks: InlineResult['relativeLinks'] = [];
   for (const token of tokens) {
     if (!token.children) continue;
     for (const child of token.children) {
       if (child.type !== 'link_open') continue;
       // One line of text has no headings: "#name" leads nowhere either.
-      if (tidyLink(child) !== 'ok') relativeLinks.push(attr(child, 'href'));
+      if (tidyLink(child) !== 'ok') relativeLinks.push({ href: attr(child, 'href'), key: keyFor(child) });
       const href = attr(child, 'href');
       if (!isExternal(href) && isSitePage(href)) {
-        siteLinks.push(href);
+        siteLinks.push({ href, key: keyFor(child) });
         child.attrSet('href', withBase(href, base));
       }
     }
@@ -442,7 +533,7 @@ export function renderInlineText(text: string, base = '/', external?: ExternalLi
   return { html: md.renderer.render(tokens, md.options, {}).trim(), siteLinks, relativeLinks };
 }
 
-/** The same, only the HTML. */
+/** The same, only the HTML, with every link kept as typed. */
 export function renderInline(text: string, base = '/', external?: ExternalLinkMark): string {
-  return renderInlineText(text, base, external).html;
+  return settleLinks(renderInlineText(text, base, external).html, () => undefined);
 }

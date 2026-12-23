@@ -77,9 +77,10 @@
   color: var(--accent);
 }
 
-/* Nothing to do right now (everything is already open, or already closed). */
+/* Nothing to do right now (everything is already open, or already closed).
+   Paler than the others, but still readable (about 3:1 against the page). */
 .toolbar__button[aria-disabled='true'] {
-  color: color-mix(in srgb, var(--muted) 45%, var(--bg));
+  color: color-mix(in srgb, var(--muted) 75%, var(--bg));
   cursor: default;
 }
 
@@ -139,6 +140,19 @@
   }
 }
 
+/* A touch screen as wide as a computer's (a tablet on its side): there is no
+   pointer to rest on a sign, so the name shows for a few seconds when the sign
+   is tapped (Toolbar.tsx). What the buttons do is undone with one more tap,
+   so trying one costs nothing. */
+.toolbar__button[data-touched] .toolbar__tip {
+  visibility: visible;
+}
+
+/* The word a button shows on a phone in place of its sign (see below). */
+.toolbar__word {
+  display: none;
+}
+
 /* Put away with Escape (Toolbar.tsx), until the pointer or the keyboard moves on. */
 .toolbar[data-tips='away'] .toolbar__tip {
   display: none;
@@ -163,7 +177,18 @@
     display: inline;
   }
 
-  /* The signs keep their place at the left of each (wider) button, so the first one still lines up with the text. */
+  /* Words instead of signs: a finger cannot rest on a sign to ask what it does,
+     and here the row is wide enough for the names. */
+  .toolbar__tools .ui-glyph,
+  .toolbar__tip {
+    display: none;
+  }
+
+  .toolbar__word {
+    display: inline;
+  }
+
+  /* The words keep their place at the left of each button, so the first one still lines up with the text. */
   .toolbar__button {
     justify-content: flex-start;
     min-width: var(--touch-height);

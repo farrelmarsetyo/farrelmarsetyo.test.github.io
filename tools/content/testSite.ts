@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DEFAULT_WORDING } from './defaults.ts';
 import { loadSite } from './loadSite.ts';
-import type { LoadResult } from './loadSite.ts';
+import type { LoadOptions, LoadResult } from './loadSite.ts';
 import type { Message } from './messages.ts';
 import { camelToKebab } from './text.ts';
 
@@ -116,6 +116,7 @@ export interface TestSite extends LoadResult {
  */
 export async function loadTestSite(
   files: Record<string, string | Buffer | null> = {},
+  more: Pick<LoadOptions, 'publishedAddress'> = {},
 ): Promise<TestSite> {
   const dir = mkdtempSync(join(tmpdir(), 'site-content-'));
   const all: Record<string, string | Buffer | null> = {
@@ -129,7 +130,7 @@ export async function loadTestSite(
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content);
   }
-  const result = await loadSite(dir, { cacheDir: join(dir, '.image-cache') });
+  const result = await loadSite(dir, { cacheDir: join(dir, '.image-cache'), ...more });
   return {
     ...result,
     dir,

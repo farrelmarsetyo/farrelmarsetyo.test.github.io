@@ -259,6 +259,16 @@ export class CameraRig {
         this.fitRadius = radius;
         this.snapNext = false;
         this.recentre = false;
+      } else if (!hold && reduced) {
+        // Reduced motion: the camera never zooms by itself over time. The
+        // picture stays as it is while the chain keeps roughly its size, and
+        // is framed anew in one step when it does not (or when a new chain,
+        // such as another protein, appears).
+        const lowest = radius / (1 + FIT_BAND);
+        const highest = radius / (1 - FIT_BAND);
+        if (newChain || this.recentre || this.held < lowest || this.held > highest) this.held = radius;
+        this.recentre = false;
+        this.fitRadius = this.held;
       } else if (!hold) {
         if (this.recentre) {
           this.held = radius;

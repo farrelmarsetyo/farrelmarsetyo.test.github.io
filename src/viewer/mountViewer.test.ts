@@ -24,7 +24,7 @@ function mount() {
     nudge: () => undefined,
     setBackground: () => undefined,
     setHighlight: () => undefined,
-    setCoilColour: async () => undefined,
+    setPalette: async () => undefined,
     setCoveredCorner: () => undefined,
     setPaused: (paused: boolean) => void calls.push(`paused ${paused}`),
     setReducedMotion: () => undefined,

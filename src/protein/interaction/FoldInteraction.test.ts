@@ -122,11 +122,14 @@ interface Fields {
   deltaY?: number;
   deltaMode?: number;
   ctrlKey?: boolean;
+  altKey?: boolean;
+  metaKey?: boolean;
+  shiftKey?: boolean;
 }
 
 function fire(canvas: FakeCanvas, type: string, fields: Fields = {}): Event {
   const e = new Event(type, { cancelable: true });
-  Object.assign(e, { pointerId: 1, pointerType: 'mouse', button: 0, altKey: false, ctrlKey: false, metaKey: false, deltaMode: 0 }, fields);
+  Object.assign(e, { pointerId: 1, pointerType: 'mouse', button: 0, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, deltaMode: 0 }, fields);
   canvas.dispatchEvent(e);
   return e;
 }
@@ -581,5 +584,101 @@ describe('FoldInteraction: framing', () => {
     r.interaction.resetView();
     r.frames(240);
     expect(orientation(r.camera)).toEqual(home);
+  });
+});
+
+describe('FoldInteraction: pulling with the keyboard', () => {
+  it('[ and ] choose a residue and show its label, starting in the middle of the chain', () => {
+    const r = setup();
+    expect(fire(r.canvas, 'keydown', { key: ']' }).defaultPrevented).toBe(true);
+    expect(r.log).toContain('hover 4');
+    fire(r.canvas, 'keydown', { key: ']' });
+    fire(r.canvas, 'keydown', { key: ']' });
+    expect(r.log.at(-1)).toBe('hover 6');
+    for (let k = 0; k < 20; k++) fire(r.canvas, 'keydown', { key: '[' });
+    expect(r.log.at(-1)).toBe('hover 0');
+    // The label stays while frames pass with no mouse over the canvas.
+    r.frames(30);
+    expect(r.log.at(-1)).toBe('hover 0');
+    expect(r.log).not.toContain('start 0');
+  });
+
+  it('takes the brackets however the keyboard types them, and , and . as well, but leaves Ctrl and Cmd to the browser', () => {
+    const r = setup();
+    fire(r.canvas, 'keydown', { key: ']' });
+    // AltGr + 9 on a German keyboard arrives as "]" with Ctrl and Alt; Option + 6 on a Mac as "]" with Alt.
+    expect(fire(r.canvas, 'keydown', { key: ']', ctrlKey: true, altKey: true }).defaultPrevented).toBe(true);
+    expect(r.log.at(-1)).toBe('hover 5');
+    expect(fire(r.canvas, 'keydown', { key: ']', altKey: true }).defaultPrevented).toBe(true);
+    expect(r.log.at(-1)).toBe('hover 6');
+    fire(r.canvas, 'keydown', { key: '.' });
+    expect(r.log.at(-1)).toBe('hover 7');
+    fire(r.canvas, 'keydown', { key: ',' });
+    expect(r.log.at(-1)).toBe('hover 6');
+    // Cmd + [ is "back" on a Mac, Ctrl + [ belongs to the browser too.
+    expect(fire(r.canvas, 'keydown', { key: '[', metaKey: true }).defaultPrevented).toBe(false);
+    expect(fire(r.canvas, 'keydown', { key: '[', ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(r.log.at(-1)).toBe('hover 6');
+  });
+
+  it('Shift + an arrow pulls the chosen residue that way with the same spring as a drag, and letting go of Shift lets go', () => {
+    const r = setup();
+    fire(r.canvas, 'keydown', { key: ']' });
+    const before = orientation(r.camera);
+    expect(fire(r.canvas, 'keydown', { key: 'ArrowRight', shiftKey: true }).defaultPrevented).toBe(true);
+    expect(r.log).toContain('start 4');
+    r.frames(30);
+    const first = r.targets.at(-1)!;
+    // Residue 4 is at the origin: the target is to its right on the screen (+x here), in the plane of the screen.
+    expect(first[0]).toBeGreaterThan(1);
+    expect(Math.abs(first[1])).toBeLessThan(0.05);
+    expect(Math.abs(first[2])).toBeLessThan(0.05);
+    // The view did not turn: with Shift the arrows pull.
+    expect(orientation(r.camera)).toEqual(before);
+
+    fire(r.canvas, 'keydown', { key: 'ArrowRight', shiftKey: true });
+    fire(r.canvas, 'keydown', { key: 'ArrowUp', shiftKey: true });
+    r.frames(30);
+    const second = r.targets.at(-1)!;
+    expect(second[0]).toBeGreaterThan(first[0]);
+    expect(second[1]).toBeGreaterThan(1);
+    expect(r.log.filter((line) => line.startsWith('start'))).toHaveLength(1);
+
+    // However often the key is pressed, the spring's free end stays within reach of the residue (PULL_MAX = 9 Å).
+    for (let k = 0; k < 40; k++) fire(r.canvas, 'keydown', { key: 'ArrowRight', shiftKey: true });
+    r.frames(30);
+    const far = r.targets.at(-1)!;
+    expect(Math.hypot(far[0], far[1], far[2])).toBeLessThanOrEqual(9 + 1e-6);
+
+    fire(r.canvas, 'keyup', { key: 'Shift' });
+    expect(r.log.at(-1)).toBe('end');
+    // The residue stays the chosen one, so the next Shift + arrow pulls it again.
+    r.frames(5);
+    fire(r.canvas, 'keydown', { key: 'ArrowDown', shiftKey: true });
+    expect(r.log.at(-1)).toBe('start 4');
+    expect(fire(r.canvas, 'keydown', { key: 'Escape' }).defaultPrevented).toBe(true);
+    expect(r.log).toContain('end');
+    expect(r.log.filter((line) => line === 'end')).toHaveLength(2);
+  });
+
+  it('Shift + an arrow with nothing chosen pulls the middle residue; a pointer or leaving the canvas takes over', () => {
+    const r = setup();
+    fire(r.canvas, 'keydown', { key: 'ArrowUp', shiftKey: true });
+    expect(r.log).toContain('start 4');
+    r.canvas.dispatchEvent(new Event('blur'));
+    expect(r.log.at(-2)).toBe('end');
+    expect(r.log.at(-1)).toBe('hover -1');
+
+    fire(r.canvas, 'keydown', { key: 'ArrowUp', shiftKey: true });
+    const starts = r.log.filter((line) => line.startsWith('start')).length;
+    // A mouse press on empty space: the key pull ends and the mouse turns the view.
+    fire(r.canvas, 'pointerdown', { clientX: LEFT + 30, clientY: TOP + 30 });
+    expect(r.log.filter((line) => line === 'end')).toHaveLength(2);
+    expect(r.log.filter((line) => line.startsWith('start'))).toHaveLength(starts);
+    fire(r.canvas, 'pointerup', { clientX: LEFT + 30, clientY: TOP + 30 });
+    // A key that is let go without a pull going on does nothing.
+    const length = r.log.length;
+    fire(r.canvas, 'keyup', { key: 'Shift' });
+    expect(r.log).toHaveLength(length);
   });
 });

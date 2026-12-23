@@ -34,7 +34,7 @@ Dragging a residue pulls on that one bead with a spring. Nothing else is moved, 
 
 The game changes the model so that there is something for you to do. The attractions are turned down to a tenth, so the chain cannot finish alone. A pair you hold together locks: it attracts two and a half times more strongly than usual until it is pulled apart. Your spring is one and a half times stiffer, and the larger proteins move more slowly than when they fold by themselves. On the two larger proteins the end of your spring also stays where you put it, and the surroundings are not made thicker while you hold a bead.
 
-## The numbers I show
+## The numbers on screen
 
 **% folded** is the share of the contacts in the real structure that are formed at this moment. At 100% every pair of residues that touches in the real structure is touching in the model. A stretched-out chain is close to 0%.
 

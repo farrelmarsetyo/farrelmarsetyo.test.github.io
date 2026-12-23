@@ -52,8 +52,24 @@ export interface WorkerLike {
   postMessage(message: SimCommand): void;
   addEventListener(type: 'message', listener: (event: { data: SimEvent }) => void): void;
   removeEventListener(type: 'message', listener: (event: { data: SimEvent }) => void): void;
+  /**
+   * 'error': the worker's file could not be fetched or started, or something
+   * in it threw. 'messageerror': a message could not be read. A stand-in for
+   * tests may ignore both.
+   */
+  addEventListener(type: 'error' | 'messageerror', listener: (event: WorkerTrouble) => void): void;
+  removeEventListener(type: 'error' | 'messageerror', listener: (event: WorkerTrouble) => void): void;
   terminate(): void;
 }
+
+/** The part of a worker's error event that SimClient reads. */
+export interface WorkerTrouble {
+  readonly message?: string;
+  preventDefault?(): void;
+}
+
+/** What load() is rejected with, and what error listeners are told, when the worker never started. */
+export const WORKER_FAILED = 'The simulation could not be started: its file did not load.';
 
 /** The part of `document` that SimClient uses to notice a hidden page. */
 export interface VisibilitySource {
@@ -100,11 +116,17 @@ export class SimClient {
   private pausedByPage = false;
   private pageHidden = false;
   private readonly visibility: VisibilitySource | null;
+  /** The worker has answered at least once, so its file did load. */
+  private heard = false;
+  /** The worker's file never loaded or never started: nothing sent to it will ever be answered. */
+  private dead = false;
 
   /** Without a worker argument a real Web Worker is started. */
   constructor(worker: WorkerLike = createWorker(), options: SimClientOptions = {}) {
     this.worker = worker;
     worker.addEventListener('message', this.onMessage);
+    worker.addEventListener('error', this.onTrouble);
+    worker.addEventListener('messageerror', this.onTrouble);
     const source = options.pauseWhenHidden === false ? null : options.visibility === undefined ? defaultVisibility() : options.visibility;
     this.visibility = source;
     if (source) {
@@ -136,8 +158,35 @@ export class SimClient {
     return this.latestSnapshot;
   }
 
+  /**
+   * True when the worker never started (its file was blocked, missing or cut
+   * off on the way). Loading another protein cannot help then; only loading
+   * the page again can.
+   */
+  get failed(): boolean {
+    return this.dead;
+  }
+
+  /**
+   * The browser reports trouble with the worker itself. Without this a page
+   * whose worker file did not arrive would wait for an answer for ever.
+   */
+  private readonly onTrouble = (event: WorkerTrouble): void => {
+    if (this.disposed) return;
+    // Before the first answer this can only mean the file did not load or start.
+    if (!this.heard) this.dead = true;
+    const message = this.dead ? WORKER_FAILED : (event.message ?? 'The simulation stopped with an error.');
+    // Whatever was being loaded will not be answered.
+    for (const [id, p] of this.pending) {
+      this.pending.delete(id);
+      p.reject(new Error(message));
+    }
+    for (const listener of this.errorListeners) listener(message);
+  };
+
   private readonly onMessage = (event: { data: SimEvent }): void => {
     if (this.disposed) return;
+    this.heard = true;
     const msg = event.data;
     switch (msg.type) {
       case 'snapshot':
@@ -181,6 +230,7 @@ export class SimClient {
    */
   load(model: string | GoModel, options: { seed?: number } = {}): Promise<LoadedModel> {
     if (this.disposed) return Promise.reject(new Error('This simulation has been closed.'));
+    if (this.dead) return Promise.reject(new Error(WORKER_FAILED));
     const requestId = this.nextRequestId++;
     // The worker only finishes the newest load, so the older ones would never be answered.
     for (const [id, other] of this.pending) {
@@ -298,6 +348,8 @@ export class SimClient {
     this.disposed = true;
     this.visibility?.removeEventListener('visibilitychange', this.onVisibility);
     this.worker.removeEventListener('message', this.onMessage);
+    this.worker.removeEventListener('error', this.onTrouble);
+    this.worker.removeEventListener('messageerror', this.onTrouble);
     this.worker.terminate();
     this.snapshotListeners.clear();
     this.errorListeners.clear();

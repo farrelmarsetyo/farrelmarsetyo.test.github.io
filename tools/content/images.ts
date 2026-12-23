@@ -6,7 +6,7 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import sharp from 'sharp';
 import type { ImageVariant, SiteImage } from '../../src/content/types.ts';
 import type { MessageList } from './messages.ts';
@@ -71,6 +71,15 @@ export class ImageStore {
 
     if (!this.names.includes(name)) {
       const guess = this.nearMiss(name);
+      const elsewhere = guess ? null : this.elsewhere(name);
+      if (elsewhere) {
+        // Uploaded, but one folder away: the usual advice ("check the spelling") would not help.
+        request.msgs.warning(
+          `${request.what}, but I couldn't find images/${name}. I found ${elsewhere}, though: pictures have to be in the images folder. Upload the picture to the images folder (open images, "Add file", "Upload files") and delete the other copy. ${meanwhile}`,
+          request.line,
+        );
+        return placeholder;
+      }
       request.msgs.warning(
         `${request.what}, but I couldn't find images/${name}.` +
           (guess ? ` Did you mean "${guess}"?` : '') +
@@ -88,7 +97,11 @@ export class ImageStore {
     const cached = await work;
     if (!cached) {
       request.msgs.warning(
-        `images/${name} isn't a picture I can open; it may be damaged or not really a JPG or PNG. Save it again as .jpg or .png and upload it once more. ${meanwhile}`,
+        /\.hei[cf]$/i.test(name)
+          ? `images/${name} is a HEIC picture, the kind iPhones save, and I can't open those. Open it on your computer, save or export it as JPG, upload the JPG to the images folder and write its name here. ${meanwhile}`
+          : /\.(pdf|docx?|pptx?)$/i.test(name)
+            ? `images/${name} is a document, not a picture, so it can't be shown as one. Save the picture itself as .jpg or .png and upload that; a document to link to belongs in the files folder. ${meanwhile}`
+            : `images/${name} isn't a picture I can open; it may be damaged or not really a JPG or PNG. Save it again as .jpg or .png and upload it once more. ${meanwhile}`,
         request.line,
       );
       return placeholder;
@@ -99,6 +112,19 @@ export class ImageStore {
       url: `${this.base}img/${v.file}`,
     }));
     return { kind: 'image', variants, width: cached.width, height: cached.height, alt: request.alt };
+  }
+
+  /** The same picture, uploaded to my-site itself or to another of its folders: "files/gel-photo.jpg". */
+  private elsewhere(name: string): string | null {
+    const site = dirname(this.imagesDir);
+    const wanted = name.toLowerCase();
+    for (const folder of ['', 'files', 'pages', 'projects', 'publications', 'talks-and-awards']) {
+      const dir = join(site, folder);
+      if (!existsSync(dir)) continue;
+      const found = readdirSync(dir, { withFileTypes: true }).find((e) => e.isFile() && e.name.toLowerCase() === wanted);
+      if (found) return folder === '' ? `${found.name} outside any folder` : `${folder}/${found.name}`;
+    }
+    return null;
   }
 
   private nearMiss(name: string): string | null {

@@ -2,7 +2,8 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
-import { featuredItems, pages, settings, visibleItems, visibleSections, wording } from './content';
+import { featuredItems, fill, pages, sectionName, settings, visibleItems, visibleSections, wording } from './content';
+import { leadOfBio } from './parts/Identity/bioLead';
 import { routes } from './routing';
 import { proteinStore } from './state/proteinStore';
 
@@ -30,7 +31,11 @@ describe('the App rendered on the server', () => {
     for (const path of ['/', anItem ? `${anItem.path}/` : '/', '/about/', '/no-such-page/']) {
       const html = render(path);
       expect(html).toContain(escaped(settings.name));
-      expect(html).toContain(settings.bioHtml);
+      // The whole bio is in the page: the first sentences, and the rest that "More" opens.
+      const bio = leadOfBio(settings.bioHtml);
+      expect(bio.lead + bio.rest).toBe(settings.bioHtml);
+      expect(html).toContain(`>${bio.lead}</span>`);
+      if (bio.rest !== '') expect(html).toContain(`>${bio.rest}</span>`);
       expect(html).toContain(`aria-label="${escaped(wording.menu.label)}"`);
       for (const section of visibleSections()) {
         expect(html).toContain(`href="${routes.hrefFor({ path: section.path })}"`);
@@ -48,7 +53,12 @@ describe('the App rendered on the server', () => {
 
   it('shows the featured and recent items on the start page', () => {
     const main = mainOf(render('/'));
-    expect(main).toContain(escaped(wording.content.recent));
+    // "Recent" heads the items that are not big cards. (While every finished item is a big card,
+    // as when only the two iGEM projects are filled in, there is no such list and no heading.)
+    const featured = new Set(featuredItems().map((item) => item.slug));
+    const others = visibleItems().filter((item) => !featured.has(item.slug));
+    if (others.length > 0 && featured.size > 0) expect(main).toContain(escaped(wording.content.recent));
+    else expect(main).not.toContain(`>${escaped(wording.content.recent)}<`);
     for (const item of [...featuredItems(), ...visibleItems()]) {
       expect(main).toContain(escaped(item.title));
       expect(main).toContain(`href="${routes.hrefFor({ path: item.path })}"`);
@@ -89,7 +99,9 @@ describe('the App rendered on the server', () => {
     const main = mainOf(html);
     expect(main).toContain(escaped(wording.content.pageNotFound));
     expect(main).toContain(escaped(wording.content.pageNotFoundText));
-    expect(main).toContain(escaped(wording.content.goHome));
+    // The button names the Home section as the menu does.
+    expect(main).toContain(escaped(fill(wording.content.goHome, { home: sectionName('home') })));
+    expect(main).not.toContain('{home}');
     expect(html).toContain('class="protein-stage"');
   });
 

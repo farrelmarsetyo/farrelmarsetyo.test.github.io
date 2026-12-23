@@ -84,7 +84,7 @@ describe('typing an id, or choosing a structure in the list of commands', () => 
     router.start();
     showInViewer(' 1ubq ');
     expect(browser.steps).toHaveLength(2);
-    expect(browser.href()).toBe(`${HOME}?view=1UBQ`);
+    expect(browser.href()).toBe(`${HOME}view/1UBQ/`);
     expect(router.getLocation().view).toBe('1UBQ');
     showInViewer('4hhb');
     expect(browser.steps).toHaveLength(3);
@@ -133,7 +133,7 @@ describe('typing an id, or choosing a structure in the list of commands', () => 
     showInViewer('<b>hello</b>');
     // The viewer is opened (empty) and told what was typed.
     expect(router.getLocation().view).toBe(EMPTY_VIEW);
-    expect(browser.href()).toBe(`${HOME}?view`);
+    expect(browser.href()).toBe(`${HOME}view/`);
     expect(calls).toEqual(['show <b>hello</b>']);
   });
 
@@ -144,9 +144,10 @@ describe('typing an id, or choosing a structure in the list of commands', () => 
     showInViewer('!!!!');
     // The address (and with it the tab's title) no longer names 1UBQ; Back returns to it.
     expect(router.getLocation().view).toBe(EMPTY_VIEW);
-    expect(browser.href()).toBe(`${HOME}?view`);
+    expect(browser.href()).toBe(`${HOME}view/`);
     expect(browser.steps).toHaveLength(2);
-    expect(browser.steps[0].href).toBe(`${HOME}?view=1UBQ`);
+    // (The step it arrived on is written the way the site's own links write it: /view/1UBQ/ has a page of its own.)
+    expect(browser.steps[0].href).toBe(`${HOME}view/1UBQ/`);
     expect(calls).toEqual(['show !!!!']);
     // Typed again in the empty viewer: no further step.
     showInViewer('????');
@@ -157,7 +158,7 @@ describe('typing an id, or choosing a structure in the list of commands', () => 
     const browser = fakeBrowser(HOME);
     router.start();
     showInViewer('https://www.rcsb.org/structure/1UBQ');
-    expect(browser.href()).toBe(`${HOME}?view=1UBQ`);
+    expect(browser.href()).toBe(`${HOME}view/1UBQ/`);
     showInViewer('4hhb.cif');
     expect(browser.href()).toBe(`${HOME}?view=4HHB`);
     expect(browser.steps).toHaveLength(3);
@@ -175,7 +176,7 @@ describe('the switch between Fold and View', () => {
     router.start();
     openViewer();
     expect(router.getLocation().view).toBe(EMPTY_VIEW);
-    expect(browser.href()).toBe(`${HOME}?view`);
+    expect(browser.href()).toBe(`${HOME}view/`);
     expect(browser.steps).toHaveLength(2);
   });
 
@@ -193,7 +194,7 @@ describe('the switch between Fold and View', () => {
     viewerUiStore.setState({ lastId: '4HHB' });
     openViewer();
     expect(browser.steps).toHaveLength(1);
-    expect(browser.href()).toBe(`${HOME}?view=1UBQ`);
+    expect(browser.href()).toBe(`${HOME}view/1UBQ/`);
   });
 
   it('takes "view" out of the address when going back to Fold, as one new step', () => {
@@ -245,7 +246,7 @@ describe('carrying out what the address says', () => {
     router.start();
     fakeViewer();
     followViewAddress(router.getLocation().view);
-    expect(browser.href()).toBe(`${HOME}?view=1UBQ`);
+    expect(browser.href()).toBe(`${HOME}view/1UBQ/`);
     expect(browser.steps).toHaveLength(1);
   });
 

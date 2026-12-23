@@ -57,6 +57,12 @@
   pointer-events: none;
 }
 
+/* JavaScript switched off (ProteinStage then shows a sentence that says so): there is
+   nothing to measure, so the readout does not sit there saying "Loading" for ever. */
+.shell__fold:has(.protein-stage__noscript) .shell__readout {
+  display: none;
+}
+
 /* The other corner: the Fold / View switch, and "Show sidebars" while the columns are hidden. */
 .shell__corner {
   position: absolute;
@@ -236,5 +242,16 @@
 @media (width < 1100px) and (height < 500px) {
   .shell {
     --sheet-peek: 56px;
+  }
+}
+
+/* A very low window (a page zoomed to 400% on a small laptop): the protein
+   and the bar no longer fit one above the other. The protein keeps a height
+   that can still be seen, and the site scrolls up and down inside the window
+   so that the name and "Get started" can always be reached. */
+@media (width < 1100px) and (height < 380px) {
+  .shell {
+    grid-template-rows: minmax(140px, 1fr) auto auto;
+    overflow-y: auto;
   }
 }

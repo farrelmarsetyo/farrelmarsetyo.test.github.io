@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { App } from '../../App';
-import { countLabel, featuredItems, metaLine, pages, sectionName, settings, site, visibleItems, visibleSections, wording } from '../../content';
+import { countLabel, featuredItems, fill, metaLine, pages, sectionName, settings, site, visibleItems, visibleSections, wording } from '../../content';
 import { RouterProvider, VIEW_MODE_AVAILABLE, routes } from '../../routing';
 import { FeaturedCard } from '../FeaturedCard/FeaturedCard';
 import { ItemDetail } from '../ItemDetail/ItemDetail';
@@ -178,7 +178,9 @@ describe('the content column with the site\'s own content', () => {
   it('the start page: one heading for the page, the search field, the categories with their numbers', () => {
     const html = page('/');
     expect(count(html, 'data-route-focus')).toBe(1);
-    expect(html).toMatch(new RegExp(`<h1[^>]*data-route-focus[^>]*>${escaped(sectionName('home'))}</h1>`));
+    // The start page's heading carries the name of the person the site is about ("so my name is findable in search").
+    expect(html).toMatch(new RegExp(`<h1[^>]*data-route-focus[^>]*>${escaped(fill(wording.content.homeHeading, { name: settings.name, page: sectionName('home') }))}</h1>`));
+    expect(fill(wording.content.homeHeading, { name: settings.name, page: sectionName('home') })).toContain(settings.name);
     if (visibleItems().length === 0) {
       expect(html).toContain(escaped(wording.content.nothingYet));
       return;
@@ -264,6 +266,6 @@ describe('the content column with the site\'s own content', () => {
   it('an unknown address: a friendly message and a link to the start page', () => {
     const html = page('/no-such-page/');
     expect(html).toMatch(new RegExp(`<h1[^>]*data-route-focus[^>]*>${escaped(wording.content.pageNotFound)}</h1>`));
-    expect(html).toMatch(new RegExp(`<a[^>]*href="${routes.hrefFor({ path: '/' })}"[^>]*>${escaped(wording.content.goHome)}</a>`));
+    expect(html).toMatch(new RegExp(`<a[^>]*href="${routes.hrefFor({ path: '/' })}"[^>]*>${escaped(fill(wording.content.goHome, { home: sectionName('home') }))}</a>`));
   });
 });

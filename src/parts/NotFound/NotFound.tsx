@@ -2,9 +2,10 @@
 // mistyped link, a page that was renamed). The protein keeps running and the
 // menu still works.
 // Safe to change: the look in NotFound.css. The words are in
-// my-site/wording.yml (content: page-not-found, page-not-found-text, go-home).
+// my-site/wording.yml (content: page-not-found, page-not-found-text, go-home);
+// the button names the Home section as the menu does.
 import type { JSX } from 'react';
-import { wording } from '../../content';
+import { fill, sectionName, wording } from '../../content';
 import { Link } from '../../routing';
 import { RouteHeading } from '../shared/RouteHeading';
 import './NotFound.css';
@@ -19,7 +20,7 @@ export function NotFound(): JSX.Element {
         <p className="not-found__text">{wording.content.pageNotFoundText}</p>
         <p className="not-found__actions">
           <Link className="ui-button" to="/">
-            {wording.content.goHome}
+            {fill(wording.content.goHome, { home: sectionName('home') })}
           </Link>
         </p>
       </div>

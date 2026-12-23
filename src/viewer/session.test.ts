@@ -2,6 +2,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FoldableVerdict } from '../simulation/model/foldableMmcif';
 import type { FetchStructureResult } from './fetchStructure';
+import { mixRgb, structurePalette } from './colour';
+import type { StructurePalette } from './colour';
+import { forgetWebglAnswers } from '../state/webgl';
 import { ViewerSession } from './session';
 import type { ViewerSessionOptions } from './session';
 import { initialViewerSnapshot } from './types';
@@ -36,8 +39,8 @@ function world(overrides: Partial<ViewerSessionOptions> = {}) {
   let engineError: Error | null = null;
   let created = 0;
   /** What the viewer was made with, and the colours and the covered corner it was told about afterwards. */
-  let createdWith: { background?: number; highlight?: number; coil?: number } | null = null;
-  const colours: number[] = [];
+  let createdWith: { background?: number; highlight?: number; palette?: StructurePalette } | null = null;
+  const colours: StructurePalette[] = [];
   const covered: string[] = [];
   const viewer = {
     load: async (_text: string, id: string, options: { simplifyAbove?: number; representation?: string; colouring?: string }) => {
@@ -53,7 +56,7 @@ function world(overrides: Partial<ViewerSessionOptions> = {}) {
     nudge: (a: number, b: number, z: number) => void calls.push(`nudge ${a} ${b} ${z}`),
     setBackground: () => undefined,
     setHighlight: () => undefined,
-    setCoilColour: async (rgb: number) => void colours.push(rgb),
+    setPalette: async (palette: StructurePalette) => void colours.push(palette),
     setCoveredCorner: (width: number, height: number) => void covered.push(`${width}x${height}`),
     setPaused: (paused: boolean) => void calls.push(`paused ${paused}`),
     setReducedMotion: (reduced: boolean) => void calls.push(`reducedMotion ${reduced}`),
@@ -82,7 +85,7 @@ function world(overrides: Partial<ViewerSessionOptions> = {}) {
         NoWebglError,
         UnreadableStructureError,
         MoleculeViewer: {
-          create: async (_host: unknown, options: { background?: number; highlight?: number; coil?: number }) => {
+          create: async (_host: unknown, options: { background?: number; highlight?: number; palette?: StructurePalette }) => {
             created++;
             createdWith = options;
             calls.push('create');
@@ -272,7 +275,7 @@ describe('ViewerSession', () => {
         return {
           NoWebglError,
           UnreadableStructureError,
-          MoleculeViewer: { create: async () => ({ load: async () => ({ ...FACTS }), clear: async () => undefined, setPaused: () => undefined, setSpin: () => undefined, setBackground: () => undefined, setHighlight: () => undefined, setCoilColour: async () => undefined, setCoveredCorner: () => undefined, dispose: () => undefined }) },
+          MoleculeViewer: { create: async () => ({ load: async () => ({ ...FACTS }), clear: async () => undefined, setPaused: () => undefined, setSpin: () => undefined, setBackground: () => undefined, setHighlight: () => undefined, setPalette: async () => undefined, setCoveredCorner: () => undefined, dispose: () => undefined }) },
         } as never;
       },
     });
@@ -463,8 +466,24 @@ describe('ViewerSession', () => {
     expect(w.state()).toMatchObject({ working: false, status: 'ready' });
   });
 
-  it('takes the grey of coils from the theme (--muted), when the viewer is made and whenever the theme changes', async () => {
-    const theme: Record<string, string> = { '--bg': '#fbfaf7', '--accent': '#0a7a5c', '--muted': '#6b6b6b' };
+  it('a browser without WebGL is told so at once: neither the entry nor the viewer\'s code is fetched', async () => {
+    vi.stubGlobal('document', { documentElement: {}, createElement: () => ({ getContext: () => null }) });
+    forgetWebglAnswers();
+    try {
+      const w = world();
+      await w.session.show('1UBQ');
+      expect(w.state().status).toBe('error');
+      expect(w.state().error?.kind).toBe('no-webgl');
+      expect(w.calls.filter((call) => call.startsWith('fetch') || call === 'create')).toEqual([]);
+      expect(w.created()).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+      forgetWebglAnswers();
+    }
+  });
+
+  it('takes every colour of the structure from the theme, when the viewer is made and whenever the theme changes', async () => {
+    const theme: Record<string, string> = { '--bg': '#fbfaf7', '--accent': '#0a7a5c', '--muted': '#6b6b6b', '--text': '#1b2a4a' };
     vi.stubGlobal('document', { documentElement: {} });
     vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (name: string) => theme[name] ?? '' }));
     try {
@@ -473,13 +492,25 @@ describe('ViewerSession', () => {
       await settle();
       w.answer('1UBQ');
       await done;
-      // No colour is decided in the viewer's own code: all three are read from the site's variables.
-      expect(w.createdWith()).toMatchObject({ background: 0xfbfaf7, highlight: 0x0a7a5c, coil: 0x6b6b6b });
-      // The dark theme has another grey: the viewer is told.
+      // No colour is decided in the viewer's own code: all are read from the site's variables.
+      expect(w.createdWith()).toMatchObject({ background: 0xfbfaf7, highlight: 0x0a7a5c });
+      const palette = w.createdWith()?.palette;
+      // The chains are tones of the text colour, like the protein of the folding view.
+      expect(palette?.chains).toEqual(structurePalette({ background: 0xfbfaf7, highlight: 0x0a7a5c, muted: 0x6b6b6b, text: 0x1b2a4a }).chains);
+      expect(palette?.chains[2]).toBe(0x1b2a4a);
+      // On this light page the strands are the pale tone and the rest a middle grey, so that the dark accent of the helices stands out.
+      expect(palette).toMatchObject({ helix: 0x0a7a5c, strand: palette?.chains[1], coil: mixRgb(0x1b2a4a, 0xfbfaf7, 0.4) });
+      // Every colour of the palette is made of the theme's own: nothing of Mol*'s green, pink or yellow.
+      const all = [...(palette?.chains ?? []), palette?.other ?? 0];
+      for (const rgb of all) expect(rgb & 0xff).toBeLessThanOrEqual(0xf7);
+      // The dark theme has other colours: the viewer is told.
       theme['--bg'] = '#151515';
       theme['--muted'] = '#a0a0a0';
+      theme['--text'] = '#e8eaed';
       w.session.syncTheme();
-      expect(w.colours).toEqual([0xa0a0a0]);
+      expect(w.colours).toHaveLength(1);
+      expect(w.colours[0].chains[2]).toBe(0xe8eaed);
+      expect(w.colours[0].coil).toBe(w.colours[0].chains[1]);
     } finally {
       vi.unstubAllGlobals();
     }

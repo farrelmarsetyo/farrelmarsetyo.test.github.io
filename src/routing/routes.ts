@@ -13,6 +13,12 @@
  *   PDB entry. /view/1UBQ/ is another way to write /?view=1UBQ.
  *   ?view with nothing after it: the molecule viewer, waiting for an id to be
  *   typed. /view/ is another way to write /?view.
+ *   On the start page the site itself writes /view/ and /view/1UBQ/ for the
+ *   structures that have a page of their own in the finished site (the four
+ *   proteins that come with it and every pdbId an item names), because that
+ *   page carries the structure's title and link preview. For any other entry
+ *   it writes /?view=4HHB: there is no file at /view/4HHB/, and an address
+ *   someone copies should not be one the web server answers with "not found".
  *   #education: a heading inside the page.
  *
  * Three ways of writing a place are used in the code:
@@ -69,6 +75,11 @@ export interface Routes {
   sitePathFor(target: LinkTarget): string;
   /** Every address that shows something, start page first. For the prerenderer and the command palette. */
   all(): Route[];
+  /**
+   * The structures that have a page of their own at /view/<id>/: the proteins
+   * that come with the site and every pdbId an item with a page names.
+   */
+  viewPageIds(): string[];
   /** What the browser tab says at a location. */
   titleFor(location: SiteLocation): string;
 }
@@ -130,7 +141,12 @@ function normaliseBase(base: string): string {
   return withSlashes;
 }
 
-type RoutedContent = { settings: Pick<SiteContent['settings'], 'menu' | 'name'>; items: readonly Pick<SiteItem, 'path' | 'slug' | 'section' | 'title'>[] } & {
+/** The PDB ids of the proteins that come with the site (the same four as src/simulation/data). */
+export const BUNDLED_PDB_IDS = ['1L2Y', '1YRF', '1PGB', '1UBQ'] as const;
+
+type RoutedItem = Pick<SiteItem, 'path' | 'slug' | 'section' | 'title'> & { pdbId?: string | null };
+
+type RoutedContent = { settings: Pick<SiteContent['settings'], 'menu' | 'name'>; items: readonly RoutedItem[] } & {
   wording: {
     content: Pick<SiteContent['wording']['content'], 'browserTitle' | 'pageNotFound'>;
     viewer: Pick<SiteContent['wording']['viewer'], 'title' | 'browserTitle'>;
@@ -157,8 +173,11 @@ export function createRoutes(content: RoutedContent, basePath = '/'): Routes {
     titles.set(path, section.name);
   }
   const shownIds = new Set<string>(shown.map((section) => section.id));
+  const viewPages: string[] = [...BUNDLED_PDB_IDS];
   for (const item of content.items) {
     if (!shownIds.has(item.section)) continue;
+    const pdbId = cleanViewId(item.pdbId);
+    if (pdbId !== null && !viewPages.includes(pdbId)) viewPages.push(pdbId);
     const path = cleanPath(item.path);
     table.set(path, { kind: 'item', path, section: item.section, slug: item.slug });
     titles.set(path, item.title);
@@ -183,6 +202,10 @@ export function createRoutes(content: RoutedContent, basePath = '/'): Routes {
     const encoded = path === '/' ? '/' : `${path.split('/').map(encodeURIComponent).join('/')}/`;
     const view = viewOfTarget(target.view);
     const hash = target.hash ? `#${encodeURIComponent(target.hash)}` : '';
+    // The start page with the viewer open: the address that has its own page, where there is one.
+    if (path === '/' && view !== null && (view === EMPTY_VIEW || viewPages.includes(view))) {
+      return `/view/${view === EMPTY_VIEW ? '' : `${encodeURIComponent(view)}/`}${hash}`;
+    }
     const query = view === null ? '' : view === EMPTY_VIEW ? '?view' : `?view=${encodeURIComponent(view)}`;
     return `${encoded}${query}${hash}`;
   };
@@ -209,6 +232,9 @@ export function createRoutes(content: RoutedContent, basePath = '/'): Routes {
     },
     all() {
       return [...table.values()];
+    },
+    viewPageIds() {
+      return [...viewPages];
     },
     titleFor(location) {
       const { route, view } = location;

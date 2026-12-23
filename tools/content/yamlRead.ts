@@ -32,6 +32,17 @@ export interface YText {
    * probably meant as a note. See trailingNotes().
    */
   trailingNote?: string;
+  /**
+   * Set when a value without straight quotes was wrapped in curly ones
+   * (“like this”, as Word and phones type them): they are taken off, and the
+   * loader says so. See curlyQuoted().
+   */
+  curlyQuotes?: true;
+  /**
+   * Set when the value was written with a > or a | after the colon: a text
+   * that runs over the lines below it.
+   */
+  block?: true;
 }
 export interface YEntry {
   key: string;
@@ -73,7 +84,10 @@ export interface ReadYamlOptions {
   nameOf?: (key: string) => string;
 }
 
-export function readYaml(source: string, firstLine = 1, options: ReadYamlOptions = {}): YamlResult {
+export function readYaml(sourceText: string, firstLine = 1, options: ReadYamlOptions = {}): YamlResult {
+  // Text pasted from Word or a web page can carry "non-breaking" spaces, which look
+  // like spaces and are not. Read them as the ordinary spaces they were meant to be.
+  const source = sourceText.replace(/[\u00a0\u2007\u202f]/g, ' ');
   const nameOf = options.nameOf ?? ((key: string) => `the ${key}`);
   const lineCounter = new LineCounter();
   const doc = parseDocument(source, {
@@ -156,6 +170,12 @@ export function readYaml(source: string, firstLine = 1, options: ReadYamlOptions
       // An empty value has no position of its own: use the line of its name.
       const line = value === '' ? fallbackLine : lineOf(node, fallbackLine);
       const text: YText = { kind: 'text', value: value.trim(), line };
+      const curly = node.type === 'PLAIN' ? CURLY_QUOTED.exec(text.value) : null;
+      if (curly) {
+        text.value = curly[1].trim();
+        text.curlyQuotes = true;
+      }
+      if (node.type === 'BLOCK_FOLDED' || node.type === 'BLOCK_LITERAL') text.block = true;
       if (typed?.lostToHash !== undefined) text.lostToHash = typed.lostToHash;
       if (typed?.trailingNote !== undefined) text.trailingNote = typed.trailingNote;
       return text;
@@ -176,6 +196,43 @@ export function hashHelp(name: string, lost: string): string {
   return (
     `the value of "${name}" starts with a #, and without quotes everything from a # at the start is read as a note, so nothing is left of it. ` +
     `Put it in double quotes, like this: ${name}: "${lost.replace(/"/g, '\\"')}"`
+  );
+}
+
+/** “a value”, ‘a value’ or „a value“: quotes as Word and phones type them. */
+const CURLY_QUOTED = /^[\u201c\u201d\u201e\u2018\u2019]([^\u201c\u201d\u201e\u2018\u2019]*)[\u201c\u201d\u2018\u2019]$/;
+
+/** A value that was wrapped in curly quotes, and where it is (see YText.curlyQuotes). */
+export interface CurlyQuoted {
+  line: number;
+  /** The name before the colon; null for a line of a list. */
+  name: string | null;
+  /** The value as it is used, without the quotes. */
+  value: string;
+}
+
+/** Every value in the file that was wrapped in curly quotes, top to bottom. */
+export function curlyQuoted(root: YValue | null): CurlyQuoted[] {
+  const found: CurlyQuoted[] = [];
+  const walk = (value: YValue, name: string | null): void => {
+    if (value.kind === 'text') {
+      if (value.curlyQuotes) found.push({ line: value.line, name, value: value.value });
+    } else if (value.kind === 'map') {
+      for (const entry of value.entries) walk(entry.value, entry.key);
+    } else {
+      for (const item of value.items) walk(item, null);
+    }
+  };
+  if (root) walk(root, null);
+  return found;
+}
+
+/** What to tell Farrel about a value wrapped in curly quotes. The value is used without them. */
+export function curlyQuotesHelp(found: CurlyQuoted): string {
+  return (
+    `${found.name === null ? 'the value on this line' : `the value of "${found.name}"`} is wrapped in curly quotes (\u201c \u201d), the kind Word and phones type. ` +
+    `This kind of file only knows straight quotes ("), so I read it without them, as: ${found.value}  ` +
+    `To make this message go away, replace them with straight quotes ("). On a phone, hold the quote key and pick the straight one.`
   );
 }
 
@@ -274,12 +331,111 @@ function wordsStartAt(line: string): number {
   return dash ? dash[0].length : indentOf(line);
 }
 
+/** "links:" or "menu:": a name with nothing after its colon, which starts a group. */
+const GROUP_START = /^( *)(?:-\s+)?([A-Za-z][^:#]*?):\s*$/;
+
+/**
+ * "Email:you@example.org": a name, a colon and a value with no space between
+ * them. The name may be two or three words ("Google Scholar:TODO"). A web
+ * address ("https://...") is not one of these.
+ */
+function gluedColon(line: string): { lead: string; name: string; value: string } | null {
+  const m = /^( *(?:-\s+)?)([A-Za-z][\w-]*(?: [\w&-]+){0,3}):([^\s/].*)$/.exec(line);
+  if (!m || /^(https?|mailto|doi)$/i.test(m[2])) return null;
+  return { lead: m[1], name: m[2], value: m[3].trim() };
+}
+
+function gluedColonProblem(lines: string[], i: number): YamlProblem | null {
+  const glued = gluedColon(lines[i]);
+  if (!glued) return null;
+  return {
+    line: i + 1,
+    text:
+      `on the line "${show(lines[i])}" there is no space after the colon, so I can't tell the name from the value. ` +
+      `Write it like this: ${glued.name}: ${glued.value}`,
+  };
+}
+
+/**
+ * The first line of a group is the one out of step: the lines under it line
+ * up with each other, and it starts further left or right than they do.
+ * `first` is that line; null when it is not the first line of a group, or
+ * when the lines under it do not agree with each other either.
+ */
+function firstLineOutOfStep(lines: string[], first: number): YamlProblem | null {
+  const header = previousContentLine(lines, first);
+  if (header < 0) return null;
+  const group = GROUP_START.exec(lines[header]);
+  if (!group) return null;
+  const base = group[1].length;
+  const there = indentOf(lines[first]);
+  if (there < base) return null;
+  // The other lines of the group: everything below that starts further right than the group's name.
+  const rest: number[] = [];
+  for (let i = nextContentLine(lines, first); i >= 0 && indentOf(lines[i]) > base; i = nextContentLine(lines, i)) rest.push(i);
+  if (rest.length === 0) return null;
+  const isDash = (i: number): boolean => /^ *-(\s|$)/.test(lines[i]);
+  const list = isDash(first);
+  // In a list, only the lines that start with a dash have to line up with the first one.
+  const siblings = list ? rest.filter(isDash) : rest;
+  if (siblings.length === 0) return null;
+  const wanted = indentOf(lines[siblings[0]]);
+  if (wanted === there || siblings.some((i) => indentOf(lines[i]) !== wanted)) return null;
+  if (list && rest.some((i) => !isDash(i) && indentOf(lines[i]) <= wanted)) return null;
+  // With a single line to compare with, either of the two could be the odd one:
+  // only blame the first when the other one follows the usual two spaces.
+  if (siblings.length === 1 && wanted !== base + 2) return null;
+  const others = list
+    ? `the other lines of the list under "${group[2]}" that start with a dash`
+    : siblings.length === 1
+      ? `the line under it ("${show(lines[siblings[0]])}")`
+      : `the other lines under "${group[2]}" (lines ${siblings[0] + 1} to ${siblings[siblings.length - 1] + 1})`;
+  return {
+    line: first + 1,
+    text:
+      `the line "${show(lines[first])}" starts with ${spaces(there)}, but ${others} ${siblings.length === 1 && !list ? 'starts' : 'start'} with ${spaces(wanted)}. ` +
+      `Make this line start with exactly ${spaces(wanted)} too (space bar, not Tab), so that they line up. The other lines are fine as they are.`,
+  };
+}
+
+/**
+ * A line in the middle of a group that is the only one out of step: every
+ * other line of its kind under the same group name starts with the same
+ * number of spaces. null when the group cannot be found or its lines do not
+ * agree with each other.
+ */
+function outOfStepInGroup(lines: string[], index: number): YamlProblem | null {
+  const here = indentOf(lines[index]);
+  let header = previousContentLine(lines, index);
+  while (header >= 0 && !(GROUP_START.test(lines[header]) && indentOf(lines[header]) < here)) header = previousContentLine(lines, header);
+  if (header < 0) return null;
+  const group = GROUP_START.exec(lines[header])!;
+  const base = group[1].length;
+  const isDash = (i: number): boolean => /^ *-(\s|$)/.test(lines[i]);
+  const siblings: number[] = [];
+  for (let i = nextContentLine(lines, header); i >= 0 && indentOf(lines[i]) > base; i = nextContentLine(lines, i)) {
+    if (i !== index && isDash(i) === isDash(index)) siblings.push(i);
+  }
+  if (siblings.length < 2) return null;
+  const wanted = indentOf(lines[siblings[0]]);
+  if (wanted === here || siblings.some((i) => indentOf(lines[i]) !== wanted)) return null;
+  return {
+    line: index + 1,
+    text:
+      `the line "${show(lines[index])}" starts with ${spaces(here)}, but the other lines like it under "${group[2]}" start with ${spaces(wanted)}. ` +
+      `Make this line start with exactly ${spaces(wanted)} too (space bar, not Tab), so that they line up.`,
+  };
+}
+
 function indentationProblem(lines: string[], index: number): YamlProblem | null {
   const above = previousContentLine(lines, index);
   if (above < 0) return null;
   const here = indentOf(lines[index]);
   const there = indentOf(lines[above]);
   if (here === there) return null;
+  // The line above is the first of its group and the only one out of step.
+  const firstOfGroup = firstLineOutOfStep(lines, above);
+  if (firstOfGroup) return firstOfGroup;
   // The line above is the odd one out: the lines on both sides of it line up
   // with each other and it starts further left (it lost its spaces). Point at
   // that line, not at the innocent one after it.
@@ -292,12 +448,123 @@ function indentationProblem(lines: string[], index: number): YamlProblem | null 
         `Put ${spaces(here)} at the start of that line (with the space bar, not Tab) so it lines up with them.`,
     };
   }
+  // The line above is complete on its own ("menu-side: left"), so nothing can sit
+  // under it: this line has spaces it should not have.
+  const aboveValue = splitLine(lines[above]).value;
+  const target = wordsStartAt(lines[above]);
+  if (here > target && splitLine(lines[above]).key !== null && aboveValue !== '' && !/^[>|][+-]?$/.test(aboveValue)) {
+    return {
+      line: index + 1,
+      text:
+        `the line "${show(lines[index])}" starts with ${spaces(here)}, but it has to line up with the line above it ("${show(lines[above])}"), which starts with ${spaces(target)}. ` +
+        `${target === 0 ? 'Delete the spaces at the start of the line.' : `Make it start with exactly ${spaces(target)} (space bar, not Tab).`}`,
+    };
+  }
+  const amongSiblings = outOfStepInGroup(lines, index);
+  if (amongSiblings) return amongSiblings;
   return {
     line: index + 1,
     text:
       `the line "${show(lines[index])}" starts with ${spaces(here)}, but the line above it starts with ${spaces(there)}, so I can't tell which group it belongs to. ` +
       `Add or remove spaces at the start (with the space bar, not Tab) until it lines up exactly with the lines that belong with it.`,
   };
+}
+
+/** "name:" with nothing after it, or "name: >": the start of a text that runs over the lines below. */
+const TEXT_START = /^( *)([A-Za-z][\w-]*):\s*([>|][+-]?)?\s*$/;
+
+/** True for a line of ordinary writing, as opposed to "name: value" or "- item". */
+function looksLikeProse(line: string): boolean {
+  const t = line.trim();
+  if (t === '' || t.startsWith('#') || /^-\s/.test(t)) return false;
+  return !/^[^\s:]+(\s[^\s:]+){0,2}:(\s|$)/.test(t);
+}
+
+/**
+ * Slips that can be recognised from the lines themselves, whatever the YAML
+ * library made of them: a text under "bio: >" that lost its spaces, a first
+ * line that starts with spaces, a list line without its dash, a colon with no
+ * space after it. `near` is the line (index) the library complained about.
+ */
+function knownSlip(lines: string[], near: number): YamlProblem | null {
+  // The very first line of the block starts with spaces.
+  const firstContent = nextContentLine(lines, -1);
+  if (firstContent >= 0 && indentOf(lines[firstContent]) > 0 && lines.some((l) => !isBlankOrNote(l) && indentOf(l) === 0)) {
+    return {
+      line: firstContent + 1,
+      text:
+        `the line "${show(lines[firstContent])}" starts with ${spaces(indentOf(lines[firstContent]))}, but it is the first line of its group, so it has to start at the very edge. ` +
+        `Delete the spaces at the start of that line.`,
+    };
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const start = TEXT_START.exec(lines[i]);
+    if (!start) continue;
+    const below = nextContentLine(lines, i);
+    if (below < 0) continue;
+    const base = start[1].length;
+    // "bio: >" and then text that does not start with spaces.
+    if (start[3] !== undefined && indentOf(lines[below]) <= base && looksLikeProse(lines[below])) {
+      return {
+        line: below + 1,
+        text:
+          `the line "${show(lines[below])}" belongs to the text of "${start[2]}" above it, and every line of that text has to start with ${spaces(base + 2)}. ` +
+          `Put ${spaces(base + 2)} at the start of this line, and of every other line of that text (space bar, not Tab).`,
+      };
+    }
+    // "links:" and then "  Email:you@example.org": the first line of a group
+    // lost the space after its colon. Not a text that needs a >: the lines
+    // under it, if any, are written as a name, a colon and a value.
+    if (start[3] === undefined && indentOf(lines[below]) > base && Math.abs(below - near) <= 12 && gluedColon(lines[below])) {
+      const after = nextContentLine(lines, below);
+      if (after < 0 || indentOf(lines[after]) <= base || !looksLikeProse(lines[after])) return gluedColonProblem(lines, below);
+    }
+    // "bio:" without the > and then indented text.
+    if (start[3] === undefined && indentOf(lines[below]) > base && looksLikeProse(lines[below]) && Math.abs(below - near) <= 12) {
+      let end = below;
+      while (nextContentLine(lines, end) >= 0 && indentOf(lines[nextContentLine(lines, end)]) > base) end = nextContentLine(lines, end);
+      if (end > below || /:(\s|$)/.test(lines[below])) {
+        return {
+          line: i + 1,
+          text:
+            `the text of "${start[2]}" runs over the lines below it, and for that the first line needs a > after the colon. ` +
+            `Write this line as  ${start[2]}: >  and keep the lines of text under it indented as they are.`,
+        };
+      }
+    }
+  }
+
+  for (const i of [near, previousContentLine(lines, near)]) {
+    if (i < 0 || i >= lines.length || isBlankOrNote(lines[i])) continue;
+    // "-section: home": no space after the dash.
+    const dashGlued = /^( *)-([^\s-].*)$/.exec(lines[i]);
+    if (dashGlued) {
+      return {
+        line: i + 1,
+        text:
+          `on the line "${show(lines[i])}" there is no space after the dash. ` +
+          `Write it like this, with ${spaces(dashGlued[1].length)} in front:  - ${dashGlued[2].trim()}`,
+      };
+    }
+    // A line of a list that has no dash.
+    if (!/^ *-(\s|$)/.test(lines[i])) {
+      let sibling = previousContentLine(lines, i);
+      while (sibling >= 0 && indentOf(lines[sibling]) > indentOf(lines[i])) sibling = previousContentLine(lines, sibling);
+      if (sibling >= 0 && indentOf(lines[sibling]) === indentOf(lines[i]) && /^ *-\s/.test(lines[sibling])) {
+        return {
+          line: i + 1,
+          text:
+            `the line "${show(lines[i])}" is part of a list, and every entry of a list starts with a dash and a space. ` +
+            `Write it like this, with ${spaces(indentOf(lines[i]))} in front:  - ${lines[i].trim()}`,
+        };
+      }
+    }
+    // "title:A project": no space after the colon.
+    const glued = gluedColonProblem(lines, i);
+    if (glued) return glued;
+  }
+  return null;
 }
 
 function unclosedQuoteLine(lines: string[]): number {
@@ -352,6 +619,28 @@ function diagnose(source: string, problems: RawProblem[], nameOf: (key: string) 
 
   // 3. A colon followed by a space inside a value that has no quotes.
   if (/Nested mappings/i.test(first.message)) {
+    const curly = key !== null ? CURLY_QUOTED.exec(value) : null;
+    if (key !== null && curly) {
+      return {
+        line: index + 1,
+        text:
+          `${nameOf(key)} is wrapped in curly quotes (\u201c \u201d), the kind Word and phones type, and this kind of file only knows straight quotes ("). With a colon inside the text, it needs them. ` +
+          `Replace them with straight ones (on a phone, hold the quote key and pick the straight one), like this: ${key}: "${curly[1].trim().replace(/"/g, '\\"')}"`,
+      };
+    }
+    // "show: yes  - section: igem": the next line of a list ended up at the end of this one.
+    const joined = key !== null ? /^(.*?\S)\s+(-\s+[A-Za-z][\w-]*:(?:\s.*)?)$/.exec(value) : null;
+    if (key !== null && joined) {
+      let sibling = previousContentLine(lines, index + 1);
+      while (sibling >= 0 && !/^ *-\s/.test(lines[sibling])) sibling = previousContentLine(lines, sibling);
+      const lead = sibling >= 0 ? indentOf(lines[sibling]) : Math.max(0, indentOf(line) - 2);
+      return {
+        line: index + 1,
+        text:
+          `two lines have run together on the line "${show(line)}": a line break is missing before "${show(joined[2])}". ` +
+          `Click just before that dash and press Enter, so the line ends after "${key}: ${show(joined[1])}". The new line has to start with ${spaces(lead)}, then the dash.`,
+      };
+    }
     if (key !== null && /:(\s|$)/.test(value)) {
       const quoted = `"${value.replace(/"/g, '\\"')}"`;
       return {
@@ -361,6 +650,8 @@ function diagnose(source: string, problems: RawProblem[], nameOf: (key: string) 
           `Put the whole text in double quotes, like this: ${key}: ${quoted}`,
       };
     }
+    const known = knownSlip(lines, index);
+    if (known) return known;
     // Otherwise the next line was read as a continuation of this one, which
     // happens when it starts with more spaces than it should.
     const next = nextContentLine(lines, index);
@@ -370,7 +661,35 @@ function diagnose(source: string, problems: RawProblem[], nameOf: (key: string) 
     }
   }
 
-  // 4. Spaces at the start of the line that do not match the neighbours.
+  // 4. Slips that show in the lines themselves (see knownSlip).
+  const slip = knownSlip(lines, index);
+  if (slip) return slip;
+
+  // 4b. A list entry ("- section: igem") straight after "name: value" lines
+  // that are not a list: a block pasted into the wrong group. The library
+  // points at the last good line; the line to look at is the one with the dash.
+  for (const at of [index, nextContentLine(lines, index)]) {
+    if (at < 0 || !/^ *-\s/.test(lines[at])) continue;
+    const above = previousContentLine(lines, at);
+    if (above < 0 || /^ *-(\s|$)/.test(lines[above])) continue;
+    const aboveLine = splitLine(lines[above]);
+    if (aboveLine.key === null || aboveLine.value === '' || indentOf(lines[above]) !== indentOf(lines[at])) continue;
+    let end = at;
+    while (nextContentLine(lines, end) >= 0 && indentOf(lines[nextContentLine(lines, end)]) > indentOf(lines[at]) && !/^ *-\s/.test(lines[nextContentLine(lines, end)])) {
+      end = nextContentLine(lines, end);
+    }
+    let owner = previousContentLine(lines, above + 1);
+    while (owner >= 0 && indentOf(lines[owner]) >= indentOf(lines[at])) owner = previousContentLine(lines, owner);
+    const group = owner >= 0 ? splitLine(lines[owner]).key : null;
+    return {
+      line: at + 1,
+      text:
+        `the line "${show(lines[at])}" starts with a dash, but it sits ${group ? `under "${group}"` : 'in a group'} whose lines are written as a name, a colon and a value ("${show(lines[above])}"), not as a list. It looks as if a block was pasted in the wrong place. ` +
+        `Cut ${end > at ? `lines ${at + 1} to ${end + 1}` : `line ${at + 1}`} and paste ${end > at ? 'them' : 'it'} where the other lines that start with a dash are${/section\s*:/.test(lines[at]) ? ' (under "menu:")' : ''}, lined up with them.`,
+    };
+  }
+
+  // 5. Spaces at the start of the line that do not match the neighbours.
   if (
     /same column/i.test(first.message) ||
     /Sequence item without/i.test(first.message) ||
@@ -379,9 +698,14 @@ function diagnose(source: string, problems: RawProblem[], nameOf: (key: string) 
   ) {
     const found = indentationProblem(lines, index);
     if (found) return found;
+    // The library points at the line before the one that is out of place when
+    // there are notes or empty lines between the two.
+    const next = nextContentLine(lines, index);
+    const after = next >= 0 ? indentationProblem(lines, next) : null;
+    if (after) return after;
   }
 
-  // 5. A [ or { that is never closed.
+  // 6. A [ or { that is never closed.
   if (/^[[{]/.test(value) && !value.includes(value[0] === '[' ? ']' : '}')) {
     const open = value[0];
     const close = open === '[' ? ']' : '}';
@@ -393,7 +717,7 @@ function diagnose(source: string, problems: RawProblem[], nameOf: (key: string) 
     };
   }
 
-  // 6. Text after a closing quote.
+  // 7. Text after a closing quote.
   if ((value.startsWith('"') || value.startsWith("'")) && key !== null) {
     return {
       line: index + 1,
@@ -403,7 +727,7 @@ function diagnose(source: string, problems: RawProblem[], nameOf: (key: string) 
     };
   }
 
-  // 7. A value that starts with a character that means something special.
+  // 8. A value that starts with a character that means something special.
   if (SPECIAL_START.test(value)) {
     return {
       line: index + 1,

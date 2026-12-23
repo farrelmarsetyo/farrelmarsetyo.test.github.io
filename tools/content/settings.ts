@@ -16,6 +16,7 @@ import type {
 import {
   COLOUR_NAMES,
   DEFAULT_SETTINGS,
+  HEAT_FOLDS_UP_TO,
   MENU_ENTRY_NAMES,
   PROTEIN_NAMES,
   SETTING_CHOICES,
@@ -25,9 +26,9 @@ import {
 import type { SettingName } from './defaults.ts';
 import type { Message } from './messages.ts';
 import { MessageList } from './messages.ts';
-import { andList, closest, didYouMean, hasTodo } from './text.ts';
-import { LINK_HELP, contrast, linkTrouble, toColour, toLink, toWholeNumber, toYesNo } from './values.ts';
-import { hashHelp, readYaml, trailingNoteHelp, trailingNotes } from './yamlRead.ts';
+import { andList, closest, didYouMean, hasTodo, isOnlyTodo } from './text.ts';
+import { LINK_HELP, contrast, linkTrouble, linksAsText, toColour, toLink, toWholeNumber, toYesNo } from './values.ts';
+import { curlyQuoted, curlyQuotesHelp, hashHelp, readYaml, trailingNoteHelp, trailingNotes } from './yamlRead.ts';
 import type { YEntry, YValue } from './yamlRead.ts';
 
 export const SETTINGS_FILE = 'settings.yml';
@@ -49,6 +50,8 @@ export interface ReadSettings {
   affiliation: string;
   photo: { name: string; line: number } | null;
   siteAddress: string | null;
+  /** The line of "site-address" in the file, when it is there. */
+  siteAddressLine?: number;
   links: SiteLink[];
   menu: ReadMenuEntry[];
   featured: { path: string; line: number }[];
@@ -142,6 +145,7 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
   // "menu-width: 320 # a bit wider": the note is part of the value. Said first, so the
   // message about the value itself (not a number, not an allowed word) makes sense.
   for (const found of trailingNotes(parsed.root)) msgs.warning(trailingNoteHelp(found), found.line);
+  for (const found of curlyQuoted(parsed.root)) msgs.warning(curlyQuotesHelp(found), found.line);
 
   const sourceLines = source.split(/\r?\n/);
   const entries = new Map<SettingName, YEntry>();
@@ -164,7 +168,7 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
         }
       }
       msgs.warning(
-        `I don't know a setting called "${entry.key}", so I'm ignoring it.${hint}`,
+        `I don't know a setting called "${entry.key}", so I'm ignoring it.${hint}${hint === '' ? ` Delete the line, or check its spelling: the settings I know are ${andList(SETTING_NAMES)}.` : ''}`,
         entry.line,
       );
       continue;
@@ -193,6 +197,12 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
     );
   };
 
+  /** A setting that may be empty was deleted: say what the site does without it and how to bring the line back. */
+  const absent = (name: SettingName, consequence: string, line: string): void => {
+    if (misspelt.has(name)) return;
+    msgs.warning(`the setting "${name}" is missing, so ${consequence}. To bring it back, add a line like this: ${line}`);
+  };
+
   // ---- plain text ---------------------------------------------------------
 
   const text = (name: 'name' | 'tagline' | 'bio' | 'affiliation'): string => {
@@ -200,6 +210,7 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
     const entry = entries.get(name);
     if (!entry) {
       if (name === 'name') missing(name, fallback);
+      else absent(name, 'nothing is shown for it', `${name}: TODO`);
       return fallback;
     }
     if (entry.value.kind !== 'text') {
@@ -233,6 +244,7 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
   // ---- photo --------------------------------------------------------------
 
   const photo = entries.get('photo');
+  if (!photo) absent('photo', 'no photo is shown', 'photo: TODO');
   if (photo) {
     if (photo.value.kind !== 'text') {
       msgs.warning(
@@ -249,6 +261,7 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
   // ---- site address -------------------------------------------------------
 
   const address = entries.get('site-address');
+  if (!address) absent('site-address', 'the address is left to GitHub', 'site-address: TODO');
   if (address) {
     if (address.value.kind !== 'text') {
       msgs.warning(
@@ -258,13 +271,14 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
     } else if (hasTodo(address.value.value)) {
       msgs.todo(
         'site-address',
-        '"site-address" still says TODO. Nothing on the site uses it yet, so this can wait until the site has its address.',
+        '"site-address" still says TODO. That is fine: when GitHub publishes the site, the address is filled in by itself. Write it here only if a shared link or a search result shows the wrong address.',
         address.line,
       );
     } else if (address.value.value !== '') {
       const link = toLink('site', address.value.value, ctx.base, () => false);
       if (link && link.kind === 'web') {
         result.siteAddress = link.href.replace(/\/+$/, '');
+        result.siteAddressLine = address.line;
       } else {
         msgs.warning(
           `"site-address" is "${address.value.value}", which isn't a web address. Write it like https://yourname.github.io  Leaving it out for now.`,
@@ -277,15 +291,19 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
   // ---- links --------------------------------------------------------------
 
   const links = entries.get('links');
+  if (!links && !misspelt.has('links')) {
+    msgs.warning(
+      'the group "links" is missing, so no links are shown. To bring it back, add a line  links:  and under it one line per link with two spaces in front, like this:  GitHub: https://github.com/your-name',
+    );
+  }
   if (links) {
     if (links.value.kind === 'text') {
-      if (hasTodo(links.value.value)) {
+      // Only "links: TODO" is a placeholder. A text that merely has TODO somewhere
+      // in it is a group that went wrong, and must not pass without a message.
+      if (isOnlyTodo(links.value.value)) {
         msgs.todo('links', '"links" still says TODO, so no links are shown.', links.line);
       } else if (links.value.value !== '') {
-        msgs.warning(
-          '"links" should be followed by one indented line per link, like this:  Email: you@example.com  (two spaces at the start). No links are shown for now.',
-          links.line,
-        );
+        msgs.warning(linksAsText(links.value, 'Email: you@example.com'), links.line);
       }
     } else if (links.value.kind === 'list') {
       msgs.warning(
@@ -293,8 +311,13 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
         links.line,
       );
     } else {
-      for (const entry of links.value.entries) {
+      const all = links.value.entries;
+      for (const entry of all) {
         if (entry.key === '') continue;
+        const twin = all.find((e) => e !== entry && e.key === entry.key && e.line < entry.line);
+        if (twin) {
+          msgs.warning(`there are two links called "${entry.key}" (also on line ${twin.line}), and both are shown. Give one of them another name, or delete it.`, entry.line);
+        }
         if (entry.value.kind !== 'text') {
           msgs.warning(
             `the link "${entry.key}" should be one address on the same line, but I found ${describe(entry.value)}. ${LINK_HELP}`,
@@ -436,6 +459,12 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
   result.textSize = number('text-size');
   result.theme = choice('theme') as ThemeChoice;
   result.heat = number('heat');
+  if (result.heat > HEAT_FOLDS_UP_TO) {
+    msgs.note(
+      `"heat" is ${result.heat}. Above about ${HEAT_FOLDS_UP_TO} the protein folds slowly or only part of the way, and from 50 it does not fold at all, so a visitor's first sight is a loose chain that keeps moving. That is how heat works, not a mistake; for a protein that folds by itself when the site opens, use ${DEFAULT_SETTINGS.heat}.`,
+      entries.get('heat')?.line,
+    );
+  }
   result.challenge = yesNo('challenge');
 
   // ---- protein ------------------------------------------------------------
@@ -665,6 +694,7 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
   // ---- featured -----------------------------------------------------------
 
   const featured = entries.get('featured');
+  if (!featured) absent('featured', 'the big cards are the items that say "featured: yes" in their own file', 'featured: []');
   if (featured) {
     result.featuredLine = featured.line;
     const value = featured.value;
@@ -674,6 +704,14 @@ export function readSettings(source: string | null, ctx: SettingsContext): ReadS
         '"featured" should be a list: one line per item, each starting with two spaces and a dash, like this:  - projects/igem-2025.md  . I\'m using the items marked "featured: yes" instead.',
         featured.line,
       );
+    }
+    if (value.kind === 'text' && /\s/.test(value.value) && !isOnlyTodo(value.value)) {
+      // Lines without dashes run together into one piece of text.
+      msgs.warning(
+        `"featured" is read as one piece of text ("${value.value}"), because the lines under it don't start with a dash. Write each item on a line of its own that starts with two spaces, a dash and a space, like this:  - projects/igem-2025.md  . I'm using the items marked "featured: yes" instead.`,
+        featured.line,
+      );
+      items.length = 0;
     }
     for (const item of items) {
       if (item.kind !== 'text') {

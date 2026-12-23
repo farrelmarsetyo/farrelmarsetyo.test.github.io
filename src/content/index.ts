@@ -123,5 +123,5 @@ export function sectionName(id: SectionId): string {
   return section(id)?.name ?? '';
 }
 
-export { highlight, htmlToText, itemSearchText, matchRanges, matches, normalise, queryWords, rank } from './search';
+export { highlight, htmlToText, itemSearchText, matchRanges, matches, normalise, pageSearchText, queryWords, rank } from './search';
 export type { TextPiece } from './search';

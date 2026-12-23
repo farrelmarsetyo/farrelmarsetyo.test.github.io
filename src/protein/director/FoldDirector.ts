@@ -61,6 +61,7 @@ import type { ProteinPhase, ProteinSource } from '../../state/proteinStore';
 import { DEFAULT_HEAT, withCustomProtein } from '../../state/proteinStore';
 import type { GoModel } from '../../simulation/types';
 import { TARGET_FOLD_SECONDS } from '../../simulation/worker/schedule';
+import { WORKER_FAILED } from '../../simulation/worker/SimClient';
 import { MAX_GUIDES } from '../contracts';
 import { foldWording } from '../../content/foldWording';
 import { PULL_FRICTION } from '../pulling';
@@ -99,8 +100,17 @@ export const DIRECTOR = Object.freeze({
   phaseSmoothMs: 250,
   /** The challenge clock is written to the store this often, ms. */
   clockEveryMs: 250,
-  /** Spring constant of the visitor's pull outside the challenge, ε/Å². */
-  pullStiffness: 1,
+  /**
+   * Spring constant of the visitor's pull outside the challenge, ε/Å².
+   * MEASURED (testRig.ts drags on the four folded proteins, three residues each; and a real mouse in
+   * Chromium): at 1 ε/Å² a short drag (4 Å, about 100 px, held 1 s) moved the held bead only 1.4 to
+   * 2.3 Å and the rest of the molecule followed it rigidly, so the protein looked towed, not pulled
+   * out of shape. At 3 the bead follows the hand (3.0 to 3.5 Å of those 4), the same drag changes
+   * the shape about twice as much, and every pull tried (up to 25 Å for 3 s) folded back after
+   * release. 5 adds little. The spring itself is unchanged: one harmonic spring on one bead, with
+   * the engine's own limit on its force (20 ε/Å).
+   */
+  pullStiffness: 3,
   /**
    * A fold run from a new extended chain plays this much slower (a share of the protein's normal speed)
    * for its first openingMs, so the visitor sees the loose string before it collapses. Only the playback
@@ -431,7 +441,9 @@ export class FoldDirector implements Director {
           }
         }
         this.phase = 'error';
-        this.host.publish({ phase: 'error', error: foldWording.stage.proteinFailed });
+        // The simulation's own file never arrived: choosing the protein again cannot help, loading the page again can.
+        const workerMissing = error instanceof Error && error.message === WORKER_FAILED;
+        this.host.publish({ phase: 'error', error: workerMissing ? foldWording.stage.failed : foldWording.stage.proteinFailed });
         return false;
       },
     );

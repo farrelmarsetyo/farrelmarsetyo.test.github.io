@@ -8,6 +8,7 @@ import type { Snapshot } from '../../simulation/worker';
 import type { ProteinState } from '../../state/proteinStore';
 import { PULL_FRICTION } from '../pulling';
 import { CHALLENGE } from './challengeRules';
+import { DIRECTOR } from './FoldDirector';
 import { playGame } from './newcomerBot';
 import { createRig } from './testRig';
 import type { Rig } from './testRig';
@@ -312,7 +313,7 @@ describe('challenge: winning and stopping', () => {
     expect(r.state().phase).toBe('folding');
     expect(r.director.guides.count).toBe(0);
     expect(r.director.challengeGame).toBeNull();
-    expect(r.director.pullStiffness).toBe(1);
+    expect(r.director.pullStiffness).toBe(DIRECTOR.pullStiffness);
     // Outside the game a held bead is in thicker surroundings and the spring's end follows the picture.
     expect(r.director.pullFriction).toBe(PULL_FRICTION);
     expect(r.director.pullFollows).toBe(true);

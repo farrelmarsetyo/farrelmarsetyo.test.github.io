@@ -1,11 +1,11 @@
 // The report Farrel reads in the build log.
 
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Message } from './messages.ts';
-import { formatMarkdownReport, formatReport, githubAnnotations, printReport } from './report.ts';
+import { SUMMARY_HEADINGS, formatMarkdownReport, formatReport, githubAnnotations, printReport } from './report.ts';
 
 const MESSAGES: Message[] = [
   { level: 'todo', file: 'settings.yml', line: 40, field: 'photo', text: '"photo" still says TODO, so no photo is shown.' },
@@ -79,6 +79,41 @@ describe('the report', () => {
     expect(markdown).toContain('- **projects/igem-2025.md, line 4**: the date "Oct 25"');
     expect(markdown).toContain('### Still to do');
     expect(markdown).toBe(`${formatMarkdownReport(MESSAGES)}\n`);
+  });
+
+  it('uses, on the summary page, the headings and the example line that START-HERE.md tells Farrel to look for', () => {
+    const guide = readFileSync(join(process.cwd(), 'my-site', 'START-HERE.md'), 'utf8').replace(/\s+/g, ' ');
+    const failed = formatMarkdownReport(MESSAGES);
+    const fine = formatMarkdownReport(MESSAGES.filter((m) => m.level !== 'error'));
+    // The publishing workflow recognises the report by these two lines (tools/build/publish-report.sh).
+    expect(failed.split('\n')[0]).toBe('## The site was not updated');
+    expect(failed).toContain('\n### Mistakes to fix\n');
+    expect(failed).toContain('fix the mistakes below');
+    expect(fine.split('\n')[0]).toBe('## Content check');
+    expect(fine).toContain('### Warnings');
+    expect(fine).toContain('### Still to do');
+    for (const heading of [SUMMARY_HEADINGS.ok, SUMMARY_HEADINGS.error, SUMMARY_HEADINGS.warning, SUMMARY_HEADINGS.todo]) {
+      expect(guide, heading).toContain(`**${heading}**`);
+    }
+    // The example in "When it failed" is a line the report really prints.
+    const example = 'projects/igem-2025.md, line 4: the date "Oct 25" isn\'t a date I can read. Write it like 2025-10-25 (or 2025-10, or just 2025).';
+    expect(guide).toContain(example);
+    expect(failed.replace(/\*\*/g, '')).toContain(example);
+  });
+
+  it('START-HERE.md names the verdicts, steps and buttons the way the publishing workflow writes them', () => {
+    const root = process.cwd();
+    const workflowFile = join(root, '.github', 'workflows', 'publish.yml');
+    const scriptFile = join(root, 'tools', 'build', 'publish-report.sh');
+    // Both belong to the publishing set-up; a copy of the content tools without them has nothing to compare.
+    if (!existsSync(workflowFile) || !existsSync(scriptFile)) return;
+    const guide = readFileSync(join(root, 'my-site', 'START-HERE.md'), 'utf8').replace(/\s+/g, ' ');
+    const published = `${readFileSync(workflowFile, 'utf8')}\n${readFileSync(scriptFile, 'utf8')}`;
+    expect(published).toContain('name: Publish the site');
+    for (const words of ['Publish the site', 'The build passed', 'The site was NOT updated', 'The site was updated', 'What to fix', 'Put it online']) {
+      expect(published, words).toContain(words);
+      expect(guide, words).toContain(`**${words}**`);
+    }
   });
 
   it('prints only the plain report outside GitHub', () => {

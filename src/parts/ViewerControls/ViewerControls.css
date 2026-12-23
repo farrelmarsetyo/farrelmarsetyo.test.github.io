@@ -210,9 +210,11 @@
   gap: var(--space-2);
 }
 
-/* The three buttons share the row; none is ever narrower than its words. */
+/* The three buttons share the row: each as wide as its words, plus an equal
+   share of the room that is left, so the long ones ("Save picture") keep air
+   around their words in a narrow column. None is ever narrower than its words. */
 .viewer-controls--panel .viewer-controls__buttons .viewer-controls__button {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: max-content;
   padding: 0 var(--space-1);
 }

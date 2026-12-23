@@ -5,7 +5,8 @@
 # Anything still marked TODO stays off the site, and the item itself
 # appears only once its title and date are filled in.
 
-# The name of this item, as people will read it.
+# The name of this item, as people will read it. If it contains a colon,
+# put the whole title in double quotes: title: "Part one: the method"
 title: TODO
 
 # Leave this line as it is: it decides the menu section.

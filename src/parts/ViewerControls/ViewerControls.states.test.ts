@@ -198,7 +198,7 @@ describe('"Fold this one" (the viewer\'s corner, or behind "More" on a phone)', 
     viewerStore.setState(readyState());
     viewerUiStore.setState({ foldFailedFor: '1UBQ', foldFailedCode: 'FAILED' });
     const html = offer();
-    expect(html).toContain('I could not build a folding model from 1UBQ');
+    expect(html).toContain('A folding model could not be built from 1UBQ');
     expect(button(html, words.foldThisOne)).not.toContain('disabled');
     // A browser in which the simulation does not run gets that reason instead.
     viewerUiStore.setState({ foldFailedFor: '1UBQ', foldFailedCode: 'NO_STAGE' });

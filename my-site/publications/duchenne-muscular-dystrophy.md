@@ -1,12 +1,16 @@
 ---
+# The systematic review / meta-analysis on Duchenne muscular dystrophy.
+# It stays off the public site until the exact title and the date are
+# filled in. Lines that start with # are notes for you; the site ignores them.
 title: TODO
 type: publication
 date: TODO
 authors: TODO
 venue: TODO
-summary: TODO (systematic review / meta-analysis on Duchenne muscular dystrophy; one sentence on the main finding)
+# One sentence on the main finding.
+summary: TODO
 links:
   DOI: TODO
 ---
 
-TODO: a short paragraph on the question this review asked and what it found. This file stays off the public site until the exact title and date are filled in.
+TODO: a short paragraph on the question this review asked and what it found.

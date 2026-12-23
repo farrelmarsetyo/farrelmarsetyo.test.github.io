@@ -248,14 +248,39 @@ a.molecule-view__id:hover,
     display: inline;
   }
 
+  /* Fingers: the short link takes presses a little around its letters (44px high in all). */
+  a.molecule-view__id {
+    position: relative;
+  }
+
+  a.molecule-view__id::after {
+    position: absolute;
+    inset: calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
+    content: '';
+  }
+
   .molecule-view__title {
     -webkit-line-clamp: 2;
     line-clamp: 2;
   }
 
-  /* "Fold this one" and the notes are behind "More" in the bar here. */
+  /* The notes are behind "More" in the bar here. "Fold this one" itself is also shown on the structure,
+     in the corner above the bar: nobody would look for it behind "More". Only the button (and, if the
+     model could not be built, the sentence that says so); what the button does is explained behind "More". */
   .molecule-view__corner {
+    bottom: var(--space-3);
+    left: max(var(--space-3), env(safe-area-inset-left, 0px));
+    max-width: calc(100% - 2 * var(--space-3));
+  }
+
+  .molecule-view__corner .viewer-controls__note:not(.viewer-controls__note--problem) {
     display: none;
+  }
+
+  .molecule-view__corner .viewer-controls__button {
+    min-height: var(--touch-height);
+    margin-left: 0;
+    background: var(--bg);
   }
 
   .molecule-view__status {

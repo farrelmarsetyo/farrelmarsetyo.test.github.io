@@ -85,6 +85,23 @@ export function itemSearchText(item: SiteItem, typeLabel: string = item.type): s
     .join(' ');
 }
 
+/**
+ * The words of a page, heading by heading: for each "## heading" (by its id)
+ * the text under it, and under '' the text above the first heading (the whole
+ * page when it has no headings). So that a search for a word that only appears
+ * in the text of About ("Japanese") leads to the heading it stands under.
+ */
+export function pageSearchText(html: string): Record<string, string> {
+  const heading = /<h2\b[^>]*\bid="([^"]+)"[^>]*>/g;
+  const starts: { id: string; at: number }[] = [];
+  for (let found = heading.exec(html); found !== null; found = heading.exec(html)) starts.push({ id: found[1], at: found.index });
+  const out: Record<string, string> = { '': htmlToText(starts.length > 0 ? html.slice(0, starts[0].at) : html) };
+  starts.forEach((start, i) => {
+    out[start.id] = htmlToText(html.slice(start.at, i + 1 < starts.length ? starts[i + 1].at : html.length));
+  });
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Showing which letters matched
 // ---------------------------------------------------------------------------

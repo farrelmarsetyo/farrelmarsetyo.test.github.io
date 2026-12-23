@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { loadBundledModel } from '../simulation/data';
+import { GoEngine } from '../simulation/engine';
+import { createHost, loadInto } from '../simulation/worker/testEnv';
 import { PERF_LEVELS, PerfGovernor } from './perfGovernor';
 
 /** Feed frames for `seconds`; `interval` may depend on the governor's level. Returns the number of level changes. */
@@ -102,5 +105,43 @@ describe('PerfGovernor', () => {
     run(g, 40, 1);
     g.reset();
     expect(g.level).toBe(0);
+  });
+});
+
+describe('the governor and the physics', () => {
+  // What a level may change is listed in PerfLevel: time per tick, snapshots per second, canvas resolution.
+  // Here the two that reach the simulation are applied to a real simulation host, level by level, and the
+  // chain is compared with one stepped by a bare engine: same seed, same number of steps, nothing else.
+  it('every level gives the same chain, step for step, as the engine alone: only how fast it gets there differs', async () => {
+    const model = await loadBundledModel('1YRF');
+    const stepsPerSecond: number[] = [];
+    for (const level of PERF_LEVELS) {
+      const { env, host } = createHost();
+      await loadInto(env, host, '1YRF', 1, 7);
+      const loaded = env.lastSnapshot();
+      host.handle({ type: 'setTickBudget', milliseconds: level.tickBudgetMs });
+      host.handle({ type: 'setSnapshotRate', hz: level.snapshotHz });
+      const t0 = env.now();
+      env.runTimers(90);
+      const s = env.lastSnapshot();
+      expect(s.steps).toBeGreaterThan(200);
+      stepsPerSecond.push((s.steps * 1000) / (env.now() - t0));
+
+      // The settings of the physics are the ones the model was loaded with.
+      expect(s.dt).toBe(loaded.dt);
+      expect(s.temperature).toBe(loaded.temperature);
+      expect(s.friction).toBe(loaded.friction);
+      expect(s.contactScale).toBe(loaded.contactScale);
+
+      const alone = new GoEngine(model, { seed: 7 });
+      alone.setTemperature(loaded.temperature);
+      alone.setFriction(loaded.friction);
+      alone.setTimestep(loaded.dt);
+      alone.step(s.steps);
+      // Snapshots carry 32-bit positions; the engine works in 64 bits.
+      for (let k = 0; k < s.positions.length; k++) expect(s.positions[k]).toBe(Math.fround(alone.positions[k]));
+    }
+    // The levels do differ in how many steps a second the simulation gets: that is all they take away.
+    expect(new Set(stepsPerSecond.map((v) => Math.round(v / 100))).size).toBeGreaterThan(1);
   });
 });

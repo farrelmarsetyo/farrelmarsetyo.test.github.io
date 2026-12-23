@@ -86,6 +86,14 @@ export const SETTING_RANGES = {
 } as const satisfies Partial<Record<SettingName, readonly [number, number]>>;
 
 /**
+ * Up to about this heat every bundled protein still folds by itself. Above it
+ * the chain folds slowly or only part of the way, and from 50 (the melting
+ * point, see src/protein/director/heat.ts) it stays a loose string. A higher
+ * "heat" in settings.yml is allowed, but the report says what it means.
+ */
+export const HEAT_FOLDS_UP_TO = 30;
+
+/**
  * The protein names Farrel can write, and the PDB entry each one stands for.
  * The same names, written likeThis, are the labels of the "proteins" group of
  * the wording (trp-cage -> trpCage); a test keeps the two in step.
@@ -133,6 +141,8 @@ export const DEFAULT_WORDING = {
     shortcutMac: '⌘K',
     shortcutOther: 'Ctrl K',
     label: 'Menu tools',
+    // The word on the filter button on a phone, where the buttons show words instead of signs.
+    filterShort: 'Filter',
   },
 
   // The menu column.
@@ -161,7 +171,7 @@ export const DEFAULT_WORDING = {
     sortNewest: 'Newest first',
     sortOldest: 'Oldest first',
     sortAZ: 'A to Z',
-    searchPlaceholder: 'Search projects and papers',
+    searchPlaceholder: 'Search all items',
     nothingFound: 'Nothing matches "{query}".',
     clearSearch: 'Clear search',
     countOne: '{count} item',
@@ -180,9 +190,11 @@ export const DEFAULT_WORDING = {
     nothingYet: 'Nothing to show here yet.',
     pageNotFound: 'Page not found',
     pageNotFoundText: "There is nothing at this address. It may have been moved or renamed.",
-    goHome: 'Go to the start page',
+    goHome: 'Go to {home}',
     metaLine: '{type} · {date}',
     browserTitle: '{page} · {name}',
+    // The heading of the start page, for search engines and screen readers (not shown on screen).
+    homeHeading: '{name}: {page}',
   },
 
   // The names of the kinds of item, as written on a card.
@@ -206,9 +218,9 @@ export const DEFAULT_WORDING = {
   // The search box that opens with Ctrl+K or Cmd+K.
   palette: {
     title: 'Search and commands',
-    placeholder: 'Type to search, or pick a command',
+    placeholder: 'Search or pick a command',
     groupPages: 'Pages',
-    groupItems: 'Projects and papers',
+    groupItems: 'Items',
     groupProteins: 'Proteins',
     groupActions: 'Actions',
     foldProtein: 'Fold {protein}',
@@ -268,13 +280,13 @@ export const DEFAULT_WORDING = {
     collapsed: '[+]',
     expanded: '[-]',
     back: '<-',
-    external: '↗',
+    external: '->',
     close: '×',
     prompt: '>',
     hideSidebars: '<->',
     expandAll: '++',
     collapseAll: '--',
-    filter: '/',
+    filter: '~',
   },
 
   // The protein in the middle of the page.
@@ -283,14 +295,17 @@ export const DEFAULT_WORDING = {
     description:
       'A live simulation of {name}: a chain of {n} beads, one per amino acid, folding into its known shape.',
     keyboardHelp:
-      'Arrow keys turn the protein. Plus and minus zoom in and out. 0 or Home resets the view. Escape lets go of a residue.',
+      'Arrow keys turn the protein. Plus and minus zoom in and out. 0 or Home resets the view. To pull a residue, choose it with [ and ], then hold Shift and press an arrow key; let go of Shift to let go of the residue.',
     loading: 'Loading the protein…',
-    noWebgl: 'This browser cannot show the live 3D view.',
+    noWebgl:
+      'The live 3D view needs WebGL, which this browser does not have or has switched off. This is a still drawing of the folded protein. Everything else on the site works.',
     failed: 'The 3D view could not be loaded. Check the connection and reload the page.',
     proteinFailed: 'This protein could not be loaded. Check the connection and choose it again.',
     residue: '{name} {number}',
     playFolding: 'Play folding',
     pictureLabel: 'Drawing of {name} in its folded shape: a chain of {n} amino acids.',
+    noScript:
+      'The protein that folds here needs JavaScript, which is switched off in this browser. Everything written on the site is still here to read.',
   },
 
   // The everyday names of the proteins that come with the site.
@@ -356,6 +371,8 @@ export const DEFAULT_WORDING = {
     instruction:
       'Drag the two ringed ends of a dashed line together and hold them: the pair locks. The clock starts with your first pull.',
     locked: 'Pairs locked: {count}',
+    // The game's own count, steadied so that it does not flicker. Not the live "% folded" over the protein.
+    score: 'Score {percent}%',
     goal: 'Goal {percent}%',
     newBest: 'New best',
     again: 'Try again',
@@ -401,7 +418,7 @@ export const DEFAULT_WORDING = {
     noBFactorsNote: 'This entry has no B-factors, so this colouring shows a single colour.',
     // What the middle column says.
     empty:
-      'Type the PDB id of a structure (4 characters, for example 1UBQ) into the PDB id field and press the button next to it. Almost every entry of the Protein Data Bank can be shown. A few are too large for a browser.',
+      'Type the PDB id of a structure (4 characters, for example 1UBQ) into the PDB id field and press "Load". Almost every entry of the Protein Data Bank can be shown. A few are too large for a browser.',
     emptySidebarsHidden: 'The viewer is empty. Press "{button}" to get the PDB id field back.',
     downloading: 'Fetching {id} from the Protein Data Bank…',
     starting: 'Getting the viewer ready for {id}…',
@@ -423,17 +440,17 @@ export const DEFAULT_WORDING = {
     keyboardHelp: 'Arrow keys turn the structure. Plus and minus zoom in and out. 0 or Home resets the view.',
     // When a structure cannot be shown.
     errorInvalidId:
-      'I can\'t use "{id}" as a PDB id. A PDB id has 4 characters and starts with a digit, for example 1UBQ.',
+      '"{id}" is not a PDB id. A PDB id has 4 characters and starts with a digit, for example 1UBQ.',
     errorNotFound: 'The Protein Data Bank has no entry called {id}. Check the id and try again.',
     errorNetwork:
-      'I could not reach the Protein Data Bank. Check the internet connection and try again.',
+      'The Protein Data Bank could not be reached. Check the internet connection and try again.',
     errorTooLargeCanShow:
-      '{id} is a very large structure. I can show a simple outline of its chains; that takes a little longer to load.',
+      '{id} is a very large structure. A simple outline of its chains can be shown; that takes a little longer to load.',
     errorTooLargeSize: 'The file is about {megabytes} MB.',
     errorTooLargeRefused:
       '{id} is too large to show in a browser. Open it at the Protein Data Bank instead, or try a smaller structure.',
     errorNotAStructure:
-      'What the Protein Data Bank sent for {id} is not a structure file I can read. Try again, or try another id.',
+      'What the Protein Data Bank sent for {id} is not a structure file that can be read here. Try again, or try another id.',
     errorNoWebgl: 'This browser cannot show 3D structures. You can still open {id} at the Protein Data Bank.',
     errorViewerFailed: 'The viewer could not be loaded. Check the internet connection and try again.',
     showAnyway: 'Show the outline',
@@ -445,7 +462,7 @@ export const DEFAULT_WORDING = {
     foldThisOneHintBundled:
       'This protein comes with the site, so it folds with the settings that were measured for it.',
     foldBuilding: 'Building the model…',
-    foldFailed: 'I could not build a folding model from {id}. The structure is still here in the viewer.',
+    foldFailed: 'A folding model could not be built from {id}. The structure is still here in the viewer.',
     cannotFoldNoProtein: 'This one cannot be folded here, because the entry has no protein chain.',
     cannotFoldMultipleChains:
       'This one cannot be folded here, because it has {chains} protein chains and the simulation folds a single chain.',
@@ -464,9 +481,9 @@ export const DEFAULT_WORDING = {
       'This one cannot be folded here, because its protein chain comes together with DNA or RNA and the simulation folds a protein chain on its own.',
     cannotFoldTooLarge:
       'This one cannot be folded here, because the structure is far larger than a single chain of {limit} residues.',
-    cannotFoldOther: 'This one cannot be folded here, because I could not build a folding model from its file.',
+    cannotFoldOther: 'This one cannot be folded here, because a folding model could not be built from its file.',
     foldCheckFailed:
-      'I could not check whether this one can be folded here, because a part of this site did not load. Check the internet connection and check again.',
+      'Whether this one can be folded here could not be checked, because a part of this site did not load. Check the internet connection and check again.',
     foldCheckAgain: 'Check again',
     // After "Fold this one": the folding simulation of a protein that came from the viewer.
     foldNoSimulation: 'The folding simulation is not running in this browser, so this structure cannot be folded here.',
@@ -502,6 +519,15 @@ export const DEFAULT_WORDING = {
     october: 'October',
     november: 'November',
     december: 'December',
+  },
+
+  // What search engines and link previews (WhatsApp, LinkedIn, Slack) show for a page.
+  sharing: {
+    sectionDescription: '{section}: {titles}. {name}.',
+    itemDescription: '{type} by {name}, {date}.',
+    viewerDescription: 'The structure {id} from the Protein Data Bank, in the molecule viewer on the site of {name}.',
+    viewerEmptyDescription: 'A molecule viewer for any structure of the Protein Data Bank, on the site of {name}.',
+    pictureAlt: '{title}: a card with a line drawing of a folded protein chain.',
   },
 };
 

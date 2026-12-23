@@ -1,13 +1,17 @@
 // Toolbar: the row of small buttons above the menu. From the left: hide the
 // side columns, open every branch of the menu, close every branch, filter the
 // menu, and (at the right) open the search-and-commands window (Ctrl+K, or
-// Cmd+K on a Mac). The first four are signs made of characters; their names
-// appear when the pointer or the keyboard is on them. While the filter is in
-// use, the filter box takes the place of the buttons.
+// Cmd+K on a Mac). On a wide screen the first four are signs made of
+// characters; their names appear under the row when the pointer rests on one,
+// when the keyboard is on one, and on a touch screen for a few seconds when
+// one is tapped (what they do is undone with one more tap). On a
+// phone there is room for words, so the buttons show their names instead of
+// the signs. While the filter is in use, the filter box takes the place of the
+// buttons.
 // Safe to change: the look in Toolbar.css. The names are in
 // my-site/wording.yml (toolbar), the signs in the same file (signs).
 import { useEffect, useRef, useState } from 'react';
-import type { JSX, ReactNode, Ref } from 'react';
+import type { JSX, PointerEvent as ReactPointerEvent, ReactNode, Ref } from 'react';
 import { wording } from '../../content';
 import { layoutCommands, layoutStore } from '../../state/layoutStore';
 import { useStore } from '../../state/useStore';
@@ -18,13 +22,20 @@ import { useShortcutHint } from '../shared/useShortcutHint';
 import '../shared/shared.css';
 import './Toolbar.css';
 
+/** How long the name of a sign stays after a finger tapped it, ms. */
+const TOUCH_TIP_MS = 3000;
+
 interface ToolButtonProps {
   glyph: GlyphName;
   /** The button's name: read by screen readers and shown as a small note under the row. */
   label: string;
+  /** The word the button shows on a phone, when the name is too long for the row. It should be part of the name. */
+  word?: string;
   onClick(): void;
   /** There is nothing for the button to do right now (it stays reachable, greyed out). */
   idle?: boolean;
+  /** A finger has just tapped this button: its name is shown for a moment (there is no pointer to rest on it). */
+  touched?: boolean;
   className?: string;
   ref?: Ref<HTMLButtonElement>;
   children?: ReactNode;
@@ -32,7 +43,7 @@ interface ToolButtonProps {
   'data-sidebars-toggle'?: '';
 }
 
-function ToolButton({ glyph, label, onClick, idle = false, className, ref, ...rest }: ToolButtonProps): JSX.Element {
+function ToolButton({ glyph, label, word, onClick, idle = false, touched = false, className, ref, ...rest }: ToolButtonProps): JSX.Element {
   return (
     <button
       {...rest}
@@ -41,9 +52,15 @@ function ToolButton({ glyph, label, onClick, idle = false, className, ref, ...re
       ref={ref}
       aria-label={label}
       aria-disabled={idle ? true : undefined}
+      data-touched={touched ? '' : undefined}
+      data-tool={label}
       onClick={idle ? undefined : onClick}
     >
       <Glyph name={glyph} />
+      {/* Phones show this in place of the sign (Toolbar.css). The spoken name is the aria-label either way. */}
+      <span className="toolbar__word" aria-hidden="true">
+        {word ?? label}
+      </span>
       <span className="toolbar__tip" aria-hidden="true">
         {label}
       </span>
@@ -74,6 +91,26 @@ export function Toolbar(): JSX.Element {
   }, []);
   const showTipsAgain = (): void => setTipsAway(false);
 
+  // A finger or a pen cannot rest on a sign to ask for its name: the name of the sign that was
+  // tapped is shown for a few seconds, or until something else is touched.
+  const [touched, setTouched] = useState<string | null>(null);
+  useEffect(() => {
+    if (touched === null) return undefined;
+    const timer = window.setTimeout(() => setTouched(null), TOUCH_TIP_MS);
+    const elsewhere = (event: PointerEvent): void => {
+      if (!(event.target instanceof Node) || !row.current?.contains(event.target)) setTouched(null);
+    };
+    document.addEventListener('pointerdown', elsewhere);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('pointerdown', elsewhere);
+    };
+  }, [touched]);
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (event.pointerType === 'mouse' || !(event.target instanceof Element)) return;
+    setTouched(event.target.closest<HTMLElement>('[data-tool]')?.dataset.tool ?? null);
+  };
+
   // Closing the filter box puts the keyboard back on the button that opened it.
   const wasOpen = useRef(filterOpen);
   useEffect(() => {
@@ -89,6 +126,7 @@ export function Toolbar(): JSX.Element {
       aria-label={wording.toolbar.label}
       ref={row}
       data-tips={tipsAway ? 'away' : undefined}
+      onPointerDown={onPointerDown}
       onPointerLeave={showTipsAgain}
       onBlur={showTipsAgain}
     >
@@ -98,14 +136,14 @@ export function Toolbar(): JSX.Element {
         <>
           <div className="toolbar__tools">
             {/* data-sidebars-toggle: the Shell returns the keyboard here when the columns come back. */}
-            <ToolButton className="toolbar__wide-only" glyph="hideSidebars" label={wording.toolbar.hideSidebars} data-sidebars-toggle="" onClick={layoutCommands.toggleSidebars} />
+            <ToolButton className="toolbar__wide-only" glyph="hideSidebars" label={wording.toolbar.hideSidebars} touched={touched === wording.toolbar.hideSidebars} data-sidebars-toggle="" onClick={layoutCommands.toggleSidebars} />
             {branches === 0 ? null : (
               <>
-                <ToolButton glyph="expandAll" label={wording.toolbar.expandAll} idle={openBranches >= branches} onClick={layoutCommands.expandAll} />
-                <ToolButton glyph="collapseAll" label={wording.toolbar.collapseAll} idle={openBranches === 0} onClick={layoutCommands.collapseAll} />
+                <ToolButton glyph="expandAll" label={wording.toolbar.expandAll} touched={touched === wording.toolbar.expandAll} idle={openBranches >= branches} onClick={layoutCommands.expandAll} />
+                <ToolButton glyph="collapseAll" label={wording.toolbar.collapseAll} touched={touched === wording.toolbar.collapseAll} idle={openBranches === 0} onClick={layoutCommands.collapseAll} />
               </>
             )}
-            <ToolButton glyph="filter" label={wording.toolbar.filterMenu} ref={filterButton} onClick={layoutCommands.openMenuFilter} />
+            <ToolButton glyph="filter" label={wording.toolbar.filterMenu} word={wording.toolbar.filterShort} ref={filterButton} onClick={layoutCommands.openMenuFilter} />
           </div>
           <button
             className="toolbar__button toolbar__search"

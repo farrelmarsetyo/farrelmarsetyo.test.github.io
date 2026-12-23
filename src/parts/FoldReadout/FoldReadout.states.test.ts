@@ -3,7 +3,7 @@ import { renderToString } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { proteinStore } from '../../state/proteinStore';
 import type { ProteinState } from '../../state/proteinStore';
-import { FoldReadout } from './FoldReadout';
+import { ANNOUNCE_AFTER_MS, ANNOUNCE_FOR_MS, FOLD_PERCENT_ID, FOLD_PHASE_ID, FoldReadout, announcementFor } from './FoldReadout';
 
 // The parts read the store as it is (see FoldControls.states.test.ts).
 vi.mock('../../state/useProteinStore', () => ({
@@ -52,5 +52,34 @@ describe('FoldReadout in each state', () => {
     expect(html).not.toContain('This protein could not be loaded.');
     expect(text('percent')).toBe('–% folded');
     expect(text('phase')).toBe('Not running');
+  });
+
+  it('says "Not running", not "Loading", when the 3D code itself did not arrive', () => {
+    proteinStore.setState({ capability: 'none', phase: 'loading', q: 0 });
+    expect(text('phase')).toBe('Not running');
+    expect(text('percent')).toBe('–% folded');
+    expect(text('rmsd')).toBe('RMSD – Å');
+  });
+
+  it('the sentence for screen readers carries the percentage that is on screen', () => {
+    // A still, folded protein (reduced motion) is 100% folded, not 0%.
+    expect(announcementFor('still', 1)).toBe('Folded. 100% folded.');
+    expect(announcementFor('folding', 0.204)).toBe('Folding. 20% folded.');
+    expect(announcementFor('error', 0.5)).toBe('Not running');
+    // Said a moment after the change (the store then holds the new protein's numbers), and not left in the page.
+    expect(ANNOUNCE_AFTER_MS).toBeGreaterThanOrEqual(500);
+    expect(ANNOUNCE_FOR_MS).toBeGreaterThan(ANNOUNCE_AFTER_MS);
+  });
+
+  it('shows nothing next to the still drawing of a browser without WebGL: no numbers are made up for a picture', () => {
+    proteinStore.setState({ capability: 'static', phase: 'still', q: 1, rmsd: 0 });
+    expect(renderToString(createElement(FoldReadout))).toBe('');
+  });
+
+  it('gives the lines that say what the chain is doing the ids the canvas is described by', () => {
+    proteinStore.setState({ q: 0.62 });
+    const html = renderToString(createElement(FoldReadout));
+    expect(html).toMatch(new RegExp(`id="${FOLD_PERCENT_ID}"[^>]*>62% folded<`));
+    expect(html).toMatch(new RegExp(`id="${FOLD_PHASE_ID}"[^>]*>Folding<`));
   });
 });

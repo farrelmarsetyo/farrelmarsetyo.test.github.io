@@ -22,6 +22,7 @@ import type { SiteContent } from '../../src/content/types.ts';
 import { siteFont } from './fonts.ts';
 import type { SiteFont } from './fonts.ts';
 import { HEAD_MARKER, siteHead } from './head.ts';
+import { iconAsset } from './icon.ts';
 import type { Asset, LoadResult } from './loadSite.ts';
 import { loadSite } from './loadSite.ts';
 import { countMessages, formatReport, printReport } from './report.ts';
@@ -66,8 +67,11 @@ export function siteContent(options: SiteContentPluginOptions = {}): Plugin {
     return found;
   };
 
+  /** The picture of the browser tab's icon, drawn in the site's accent colour (icon.ts). */
+  const icon = (site: SiteContent): Promise<Asset> => iconAsset(site.settings, resolve(config.root, 'node_modules/.cache/site-images'));
+
   const load = async (): Promise<LoadResult> =>
-    loadSite(dir, { base, cacheDir: resolve(config.root, 'node_modules/.cache/site-images') });
+    loadSite(dir, { base, cacheDir: resolve(config.root, 'node_modules/.cache/site-images'), publishedAddress: process.env.SITE_ADDRESS });
 
   /** Loads the content for the dev server. Never throws. */
   const refresh = async (server?: ViteDevServer): Promise<void> => {
@@ -90,7 +94,7 @@ export function siteContent(options: SiteContentPluginOptions = {}): Plugin {
     }
     if (errors === 0 || lastGood === null) {
       lastGood = result.site;
-      assets = result.assets;
+      assets = [...result.assets, await icon(result.site)];
     }
     if (!server) return;
     const module = server.moduleGraph.getModuleById(RESOLVED_ID);
@@ -130,7 +134,7 @@ export function siteContent(options: SiteContentPluginOptions = {}): Plugin {
         process.exit(1);
       }
       lastGood = result.site;
-      assets = result.assets;
+      assets = [...result.assets, await icon(result.site)];
     },
 
     resolveId(id) {
@@ -155,7 +159,7 @@ export function siteContent(options: SiteContentPluginOptions = {}): Plugin {
       handler(html) {
         // Only the site's own page asks for this; the developer test pages do not.
         if (!lastGood || !html.includes(HEAD_MARKER)) return html;
-        return html.replace(HEAD_MARKER, siteHead(lastGood, font(lastGood)));
+        return html.replace(HEAD_MARKER, siteHead(lastGood, font(lastGood), base));
       },
     },
 

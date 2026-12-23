@@ -15,14 +15,65 @@ export interface BundledEntry {
   name: string;
   /** Chain to use. */
   chain: string;
+  /**
+   * The entry's title and its reference as they are printed on the site
+   * ("About this simulation"). The Protein Data Bank's file has both in
+   * capital letters throughout; here they are the same words with the
+   * capitals put right, and "Å" for the unit. Nothing else may differ:
+   * sameWords() below checks that when the models are built, and a test
+   * checks it again.
+   */
+  title: string;
+  citation: string;
 }
 
 export const BUNDLED: readonly BundledEntry[] = [
-  { id: '1L2Y', name: 'Trp-cage', chain: 'A' },
-  { id: '1YRF', name: 'Villin headpiece', chain: 'A' },
-  { id: '1PGB', name: 'Protein G B1 domain', chain: 'A' },
-  { id: '1UBQ', name: 'Ubiquitin', chain: 'A' },
+  {
+    id: '1L2Y',
+    name: 'Trp-cage',
+    chain: 'A',
+    title: 'NMR structure of Trp-cage miniprotein construct TC5b',
+    citation: 'J. W. Neidigh, R. M. Fesinmeyer, N. H. Andersen. Designing a 20-residue protein. Nat. Struct. Biol. 9, 425 (2002).',
+  },
+  {
+    id: '1YRF',
+    name: 'Villin headpiece',
+    chain: 'A',
+    title: 'Chicken villin subdomain HP-35, N68H, pH 6.7',
+    citation:
+      'T. K. Chiu, J. Kubelka, R. Herbst-Irmer, W. A. Eaton, J. Hofrichter, D. R. Davies. High-resolution X-ray crystal structures of the villin headpiece subdomain, an ultrafast folding protein. Proc. Natl. Acad. Sci. USA 102, 7517 (2005).',
+  },
+  {
+    id: '1PGB',
+    name: 'Protein G B1 domain',
+    chain: 'A',
+    // "Streptoccocal" is how the entry itself spells it; the paper's own title, in the reference, has it right.
+    title: 'Two crystal structures of the B1 immunoglobulin-binding domain of streptoccocal protein G and comparison with NMR',
+    citation:
+      'T. Gallagher, P. Alexander, P. Bryan, G. L. Gilliland. Two crystal structures of the B1 immunoglobulin-binding domain of streptococcal protein G and comparison with NMR. Biochemistry 33, 4721 (1994).',
+  },
+  {
+    id: '1UBQ',
+    name: 'Ubiquitin',
+    chain: 'A',
+    title: 'Structure of ubiquitin refined at 1.8 Å resolution',
+    citation: 'S. Vijay-Kumar, C. E. Bugg, W. J. Cook. Structure of ubiquitin refined at 1.8 Å resolution. J. Mol. Biol. 194, 531 (1987).',
+  },
 ];
+
+/** A text reduced to what must not change: its letters and digits, without capitals, spaces or the way the ångström is written. */
+function bareWords(text: string): string {
+  return text
+    .toUpperCase()
+    .replace(/\bANGSTROMS?\b/g, 'A')
+    .replace(/\u00c5/g, 'A')
+    .replace(/\s+/g, '');
+}
+
+/** Do the two texts say the same, letter for letter, apart from capitals, spaces and "Å" for "ANGSTROMS"? */
+export function sameWords(written: string, fromFile: string): boolean {
+  return bareWords(written) === bareWords(fromFile);
+}
 
 export function rawUrl(id: string): string {
   return `https://files.rcsb.org/download/${id}.pdb`;
@@ -85,7 +136,17 @@ export function buildBundled(entry: BundledEntry, pdbText: string, calibration?:
       `The raw file for ${entry.id} says it is "${result.parsed.header.idCode}". Wrong file in tools/structures/raw?`,
     );
   }
-  const model: GoModel = { ...result.model, native: result.model.native.map(round3) };
+  // The title and the reference go onto the site with their capitals put right. They must still be the
+  // file's own words: a slip of the hand here would put a wrong reference on the site.
+  const fromFile = result.model.source;
+  if (!sameWords(entry.title, fromFile.title)) {
+    throw new Error(`The title written for ${entry.id} in tools/structures/bundled.ts is not the one in the PDB file ("${fromFile.title}"). Only capitals and spaces may differ.`);
+  }
+  if (!sameWords(entry.citation, fromFile.citation)) {
+    throw new Error(`The reference written for ${entry.id} in tools/structures/bundled.ts is not the one in the PDB file ("${fromFile.citation}"). Only capitals and spaces may differ.`);
+  }
+  const source = { ...fromFile, title: entry.title, citation: entry.citation };
+  const model: GoModel = { ...result.model, source, native: result.model.native.map(round3) };
   return {
     entry,
     model,

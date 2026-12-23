@@ -10,6 +10,7 @@ import { SECTION_IDS } from '../../src/content/types.ts';
 import { DEFAULT_SETTINGS, DEFAULT_WORDING, PROTEIN_NAMES } from './defaults.ts';
 import { leafRowId, sectionRowId } from '../../src/parts/NavTree/treeModel.ts';
 import { RESERVED_IDS } from './markdown.ts';
+import { loadSite } from './loadSite.ts';
 import { PROJECT, SETTINGS, loadTestSite, settingsLine, settingsWith } from './testSite.ts';
 import { contrast } from './values.ts';
 import { readYaml } from './yamlRead.ts';
@@ -142,7 +143,7 @@ describe('a correct site', () => {
 
   it('ignores _templates and START-HERE.md', async () => {
     const site = await loadTestSite({
-      '_templates/project.md': item('title: Name of the project\ntype: project\ndate: 2025-10-25'),
+      '_templates/project.md': item('title: TODO\ntype: project\ndate: 2025-10-25'),
       'START-HERE.md': '# How to edit\n\nTODO nothing.\n',
     });
     expect(site.site.items.map((i) => i.slug)).toEqual(['a-project']);
@@ -506,7 +507,7 @@ describe('the text of an item', () => {
     const html = site.site.items[0].html;
     // A new tab, nothing told to the other site, the same small sign as the site's other outside links, and the words for screen readers.
     expect(html).toContain(
-      '<a href="https://doi.org/10.1/x" target="_blank" rel="noopener noreferrer">the paper<span class="ui-glyph text-link-sign" aria-hidden="true">↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>',
+      '<a href="https://doi.org/10.1/x" target="_blank" rel="noopener noreferrer">the paper<span class="ui-glyph text-link-sign" aria-hidden="true">-&gt;</span><span class="visually-hidden"> (opens in a new tab)</span></a>',
     );
     expect(html).toContain('<a href="/files/cv.pdf">my CV</a>');
     expect(html).not.toContain('<script>');
@@ -583,8 +584,45 @@ describe('headings and links inside the site', () => {
     expect(warning.text).toContain('the text links to /reserch/a-project/, but there is no such page on this site');
     expect(warning.text).toContain('Did you mean "/research/a-project/"?');
     expect(site.of('warning', 'pages/contact.md')[0].text).toContain('Did you mean "/about/"?');
-    // The link is still written out, so fixing the other end is enough.
-    expect(site.site.items[0].html).toContain('href="/reserch/a-project/"');
+    // A link the build knows is dead is not published: the words stay, the link goes.
+    expect(warning.text).toContain('The words are shown without a link for now.');
+    expect(site.site.items[0].html).toBe('<p>First line.</p>\n<p>See the team.</p>');
+    expect(site.site.pages.contact.html).toBe('<p>See me.</p>');
+  });
+
+  it('publishes no link that leads to "page not found", and leaves no trace of the check in the page', async () => {
+    const site = await loadTestSite(
+      {
+        'settings.yml': settingsWith('bio:', 'bio: See [my talks](/talks-and-awards/), [me](/about/) and [this](a-project).'),
+        'projects/a-project.md': item(
+          'title: A project\ntype: project\ndate: 2025',
+          'A [poster](files/poster.pdf), my [CV](files/cv.pdf), a [page](/about/), a [slip](/abuot/), a [name](about), [nothing](nowhere), the [viewer](/view/1UBQ/) and [outside](https://example.org "A title").',
+        ),
+      },
+    );
+    const html = site.site.items[0].html;
+    // Dead: a file that is not there, a page that does not exist, a name that matches nothing.
+    expect(html).toContain('A poster, my');
+    expect(html).toContain('a slip, a');
+    expect(html).toContain(', nothing, the');
+    // Alive, or plainly meant: kept, or given the address that was meant.
+    expect(html).toContain('<a href="/files/cv.pdf">CV</a>');
+    expect(html).toContain('<a href="/about/">page</a>');
+    expect(html).toContain('<a href="/about/">name</a>');
+    expect(html).toContain('<a href="/view/1UBQ/">viewer</a>');
+    expect(html).toContain('<a href="https://example.org" title="A title" target="_blank" rel="noopener noreferrer">outside<span');
+    expect(site.site.settings.bioHtml).toBe('See my talks, <a href="/about/">me</a> and <a href="/research/a-project/">this</a>.');
+    expect(site.of('warning', 'projects/a-project.md')).toHaveLength(4);
+    expect(site.of('warning', 'settings.yml')).toHaveLength(2);
+    expect(JSON.stringify(site.site)).not.toContain('data-link-check');
+  });
+
+  it('uses the base path of the site in a link it completes', async () => {
+    const site = await loadSite(
+      (await loadTestSite({ 'projects/a-project.md': item('title: A project\ntype: project\ndate: 2025', 'My [CV](cv.pdf) and [me](about).') })).dir,
+      { base: '/some-repo/' },
+    );
+    expect(site.site.items[0].html).toBe('<p>My <a href="/some-repo/files/cv.pdf">CV</a> and <a href="/some-repo/about/">me</a>.</p>');
   });
 
   it('warns about a link in the bio, a link to a hidden section and a heading that is not there', async () => {
@@ -627,21 +665,39 @@ describe('links in a text that are not a complete address', () => {
     expect(inItem).toHaveLength(4);
     for (const warning of inItem) {
       expect(warning.line).toBe(9);
-      expect(warning.text).toContain('which is not a complete address, so the link would lead to "page not found"');
-      expect(warning.text).toContain('starting with / (like /igem/igem-2025/)');
-      expect(warning.text).toContain('starting with https://');
+      expect(warning.text).toContain('which is not a complete address');
     }
-    expect(inItem[0].text).toContain('the text links to "../about/"');
-    expect(inItem[0].text).toContain('Did you mean "/about/"?');
-    expect(inItem[1].text).toContain('Did you mean "/research/a-project/"?');
+    // One page, or one file, has exactly that name: it is used, and the warning says what to write.
+    expect(inItem[0].text).toBe(
+      'the text links to "../about/", which is not a complete address. I\'m using "/about/" for it, because that is the only page with that name. To make this message go away, write /about/ in the link yourself.',
+    );
+    expect(inItem[1].text).toContain('the text links to "a-project.md"');
+    expect(inItem[1].text).toContain('I\'m using "/research/a-project/" for it');
     // A file name is not taken for a website.
     expect(inItem[2].text).toContain('the text links to "cv.pdf"');
-    expect(inItem[2].text).toContain('Did you mean "files/cv.pdf"?');
-    expect(site.site.items[0].html).toContain('href="cv.pdf"');
+    expect(inItem[2].text).toContain('I\'m using "files/cv.pdf" for it, because that is the only file with that name');
+    // Nothing has that name: the words are shown without a link, and the warning says how to write one.
+    expect(inItem[3].text).toContain('the text links to "somewhere-else", which is not a complete address, so the link would lead to "page not found". The words are shown without a link for now.');
     expect(inItem[3].text).not.toContain('Did you mean');
+    expect(inItem[3].text).toContain('starting with / (like /igem/igem-2025/)');
+    expect(inItem[3].text).toContain('starting with https://');
+    expect(site.site.items[0].html).toBe(
+      '<p>First line.</p>\n<p>More in <a href="/about/">About</a>, <a href="/research/a-project/">the file</a>, <a href="/files/cv.pdf">my CV</a> and nothing.</p>',
+    );
     const [inBio] = site.of('warning', 'settings.yml');
     expect(inBio.line).toBe(settingsLine('bio:'));
-    expect(inBio.text).toContain('Did you mean "/research/a-project/"?');
+    expect(inBio.text).toContain('I\'m using "/research/a-project/" for it');
+    expect(site.site.settings.bioHtml).toBe('See <a href="/research/a-project/">my project</a>.');
+  });
+
+  it('only guesses, and publishes no link, when the name is close to a page but not the same', async () => {
+    const site = await loadTestSite({
+      'projects/a-project.md': item('title: A project\ntype: project\ndate: 2025', 'See [me](abuot) and [the PDF](cv2.pdf).'),
+    });
+    const [page, file] = site.of('warning', 'projects/a-project.md');
+    expect(page.text).toContain('The words are shown without a link for now. Did you mean "/about/"?');
+    expect(file.text).toContain('The words are shown without a link for now. Did you mean "files/cv.pdf"?');
+    expect(site.site.items[0].html).toBe('<p>See me and the PDF.</p>');
   });
 
   it('accepts a link to a heading of the same text and warns when there is no such heading', async () => {
