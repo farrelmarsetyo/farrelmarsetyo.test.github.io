@@ -31,6 +31,7 @@ buttons named below.
 | `projects/` | One file per research project or iGEM project |
 | `publications/` | One file per publication |
 | `talks-and-awards/` | One file per talk or award |
+| `blog/` | One file per blog post |
 | `images/` | Pictures. Any size: the site makes the small versions itself |
 | `files/` | Your CV (`cv.pdf`) and any other file you link to |
 | `_templates/` | A blank example of each kind of item, to copy |
@@ -85,7 +86,7 @@ up to 25 MB this way.
 ## Fix a typo
 
 1. Find the file the words are in. An item is in `projects`,
-   `publications` or `talks-and-awards`; About and Contact are in
+   `publications`, `talks-and-awards` or `blog`; About and Contact are in
    `pages`; your name and bio are in `settings.yml`; a button label is
    in `wording.yml`.
 2. Do A: click the file, click the pencil, correct the word (Ctrl+F, on
@@ -124,9 +125,10 @@ The project appears in the menu under Research (an iGEM project under
 iGEM), in the list on the start page, and has its own address:
 `/research/muscle-genetics/`.
 
-Two example files came with the site: `projects/example-research-project.md`
-and `talks-and-awards/example-talk.md`. They stay off the site while
-their title says TODO. Don't fill them in as they are, because the file
+Three example files came with the site:
+`projects/example-research-project.md`,
+`talks-and-awards/example-talk.md` and `blog/example-post.md`. They stay
+off the site while their title says TODO. Don't fill them in as they are, because the file
 name becomes the address (`/research/example-research-project/`). Either
 rename one first (D) and then fill it in, or delete them (D) once you
 have seen how a file looks.
@@ -170,6 +172,29 @@ line: `PDF: files/paper.pdf`
 It appears under Talks & awards at
 `/talks-and-awards/genetics-meeting-2026/`. The IISMA award is already
 there as `iisma-award.md`: it only needs the year after `date:`.
+
+## Write a blog post
+
+1. Open `_templates`, click `blog-post.md`, click the copy button (two
+   overlapping squares, top right of the text).
+2. Go back to `my-site`, open `blog`, and do B: **Add file**,
+   **Create new file**, type a name such as `why-proteins-fold.md`. The
+   name becomes part of the web address, so don't change it later.
+3. Paste. Replace each `TODO`: `title`, `date` (the day you publish it)
+   and `summary` (one sentence). Leave the `type:` line as it is. For a
+   picture, upload it to `images` first (C) and write its file name
+   after `image:`; without one, delete the `image:` line.
+4. Below the second `---` line, write the post. Leave an empty line
+   between paragraphs. The text cheat sheet near the end of this page
+   shows headings, bold, links and lists.
+5. Click **Commit changes...**, then **Commit changes**.
+
+The post appears in the menu under Blog, in the list on the start page,
+and has its own address: `/blog/why-proteins-fold/`. The Blog section
+shows itself once the first post has a title and a date. Newest posts
+come first. A post still being written can sit there safely: leave
+`date: TODO` and it stays off the site (but remember the file itself can
+be read on GitHub).
 
 ## Remove or hide an item
 

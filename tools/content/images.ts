@@ -118,7 +118,7 @@ export class ImageStore {
   private elsewhere(name: string): string | null {
     const site = dirname(this.imagesDir);
     const wanted = name.toLowerCase();
-    for (const folder of ['', 'files', 'pages', 'projects', 'publications', 'talks-and-awards']) {
+    for (const folder of ['', 'files', 'pages', 'projects', 'publications', 'talks-and-awards', 'blog']) {
       const dir = join(site, folder);
       if (!existsSync(dir)) continue;
       const found = readdirSync(dir, { withFileTypes: true }).find((e) => e.isFile() && e.name.toLowerCase() === wanted);

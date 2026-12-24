@@ -20,6 +20,7 @@ my-site/
   projects/           one file per project (type: project or igem)
   publications/       one file per publication
   talks-and-awards/   one file per talk or award
+  blog/               one file per blog post (type: post)
   images/             pictures (any size; the build resizes them)
   files/              cv.pdf
   _templates/         a blank example of each type to copy
@@ -42,7 +43,8 @@ my-site/
   `title, type, date, summary, role, links, image, pdbId, featured`
   (publications also `authors`, `venue`). Only `title`, `type`, `date` are required.
 - `type` decides the menu section: `project` → Research, `igem` → iGEM,
-  `publication` → Publications, `talk` / `award` → Talks & awards.
+  `publication` → Publications, `talk` / `award` → Talks & awards,
+  `post` → Blog.
 - Dates: `2025-10-25`, `2025-10` or `2025`.
 - **Use only facts Farrel has given.** Write `TODO` where something is missing.
   Never invent publications, dates, links, results or quotes.

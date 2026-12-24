@@ -128,6 +128,7 @@ types:
   publication: Publication
   talk: Talk
   award: Award
+  post: Blog post
 
 
 # The light / dark switch at the bottom of the menu column.

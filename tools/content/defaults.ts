@@ -42,6 +42,7 @@ export const DEFAULT_SETTINGS = {
     { section: 'publications', name: 'Publications', show: true },
     { section: 'igem', name: 'iGEM', show: true },
     { section: 'talks-and-awards', name: 'Talks & awards', show: true },
+    { section: 'blog', name: 'Blog', show: true },
     { section: 'about', name: 'About', show: true },
     { section: 'contact', name: 'Contact', show: true },
   ] as DefaultMenuEntry[],
@@ -204,6 +205,7 @@ export const DEFAULT_WORDING = {
     publication: 'Publication',
     talk: 'Talk',
     award: 'Award',
+    post: 'Blog post',
   },
 
   // The light / dark switch.

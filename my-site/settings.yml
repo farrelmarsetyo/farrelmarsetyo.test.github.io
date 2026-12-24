@@ -88,7 +88,7 @@ links:
 # block (the three lines that belong together) up or down.
 #   section: which part of the site this is. Don't change these words.
 #            Allowed: home, research, publications, igem,
-#            talks-and-awards, about, contact
+#            talks-and-awards, blog, about, contact
 #   name:    the word shown in the menu. Allowed: any text.
 #   show:    Allowed: yes, no. "no" hides the section and the pages of
 #            its items, without deleting anything.
@@ -108,6 +108,9 @@ menu:
     show: yes
   - section: talks-and-awards
     name: Talks & awards
+    show: yes
+  - section: blog
+    name: Blog
     show: yes
   - section: about
     name: About

@@ -108,6 +108,7 @@ describe('a correct site', () => {
     { file: 'publication.md', folder: 'publications', section: 'publications' },
     { file: 'talk.md', folder: 'talks-and-awards', section: 'talks-and-awards' },
     { file: 'award.md', folder: 'talks-and-awards', section: 'talks-and-awards' },
+    { file: 'blog-post.md', folder: 'blog', section: 'blog' },
   ] as const;
 
   it('has a template for every type, and no other files in _templates', () => {
@@ -275,6 +276,7 @@ describe('menu sections', () => {
       settingsLine('- section: publications'),
       settingsLine('- section: igem'),
       settingsLine('- section: talks-and-awards'),
+      settingsLine('- section: blog'),
     ]);
     expect(notes[0].text).toContain('the menu section "Publications" hides itself for now');
   });
@@ -801,5 +803,30 @@ describe('the built-in settings', () => {
         expect(contrast(palette[key], palette.background)).toBeGreaterThanOrEqual(4.5);
       }
     }
+  });
+});
+
+describe('the blog', () => {
+  it('puts a post from the blog folder in the Blog section, with its own address', async () => {
+    const site = await loadTestSite({
+      'blog/why-proteins-fold.md': item('title: Why proteins fold\ntype: post\ndate: 2026-01-05\nsummary: A short note.'),
+    });
+    const post = site.site.items.find((i) => i.slug === 'why-proteins-fold');
+    expect(post?.section).toBe('blog');
+    expect(post?.path).toBe('/blog/why-proteins-fold');
+    const blog = site.site.settings.menu.find((m) => m.id === 'blog');
+    expect(blog).toMatchObject({ name: 'Blog', visible: true, count: 1 });
+    expect(site.messages.filter((m) => m.level === 'error' || m.level === 'warning')).toEqual([]);
+  });
+
+  it('keeps the Blog section hidden, with a note on how to add it, when settings.yml has no block for it', async () => {
+    const site = await loadTestSite({
+      'settings.yml': SETTINGS.replace('  - section: blog\n    name: Blog\n    show: yes\n', ''),
+      'blog/a-post.md': item('title: A post\ntype: post\ndate: 2026'),
+    });
+    expect(site.messages.filter((m) => m.level === 'error')).toEqual([]);
+    expect(site.site.settings.menu.find((m) => m.id === 'blog')?.visible).toBe(false);
+    const notes = site.of('note', 'settings.yml').map((n) => n.text);
+    expect(notes.some((t) => t.includes('the menu has no block for "blog"') && t.includes('- section: blog'))).toBe(true);
   });
 });

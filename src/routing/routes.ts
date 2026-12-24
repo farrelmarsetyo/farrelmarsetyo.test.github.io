@@ -4,7 +4,7 @@
  * names in my-site/ (projects/igem-2025.md is shown at /igem/igem-2025/).
  *
  *   /                       the start page (featured and recent)
- *   /igem/                  a section's list (research, publications, igem, talks-and-awards)
+ *   /igem/                  a section's list (research, publications, igem, talks-and-awards, blog)
  *   /igem/igem-2025/        one item
  *   /about/  /contact/      the two pages
  *   anything else           "page not found" (the protein keeps running)

@@ -16,17 +16,18 @@ export const SECTION_IDS = [
   'publications',
   'igem',
   'talks-and-awards',
+  'blog',
   'about',
   'contact',
 ] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
 
 /** What an item can be. Written as `type:` at the top of a content file. */
-export const ITEM_TYPES = ['project', 'igem', 'publication', 'talk', 'award'] as const;
+export const ITEM_TYPES = ['project', 'igem', 'publication', 'talk', 'award', 'post'] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 
 /** The sections that list items (the others are single pages). */
-export const ITEM_SECTION_IDS = ['research', 'publications', 'igem', 'talks-and-awards'] as const satisfies readonly SectionId[];
+export const ITEM_SECTION_IDS = ['research', 'publications', 'igem', 'talks-and-awards', 'blog'] as const satisfies readonly SectionId[];
 export type ItemSectionId = (typeof ITEM_SECTION_IDS)[number];
 
 /** Is this one of the sections that list items? */
@@ -41,6 +42,7 @@ export const SECTION_OF_TYPE: Record<ItemType, ItemSectionId> = {
   publication: 'publications',
   talk: 'talks-and-awards',
   award: 'talks-and-awards',
+  post: 'blog',
 };
 
 export interface SiteLink {

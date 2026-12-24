@@ -35,6 +35,9 @@ menu:
   - section: talks-and-awards
     name: Talks & awards
     show: yes
+  - section: blog
+    name: Blog
+    show: yes
   - section: about
     name: About
     show: yes

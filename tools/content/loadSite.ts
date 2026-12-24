@@ -38,7 +38,7 @@ export type { Asset } from './images.ts';
 export type { Message, MessageLevel } from './messages.ts';
 
 /** The folders that hold one file per item. */
-export const CONTENT_FOLDERS = ['projects', 'publications', 'talks-and-awards'] as const;
+export const CONTENT_FOLDERS = ['projects', 'publications', 'talks-and-awards', 'blog'] as const;
 
 /** The folder each type of item is usually kept in. */
 const FOLDER_OF_TYPE: Record<ItemType, (typeof CONTENT_FOLDERS)[number]> = {
@@ -47,11 +47,13 @@ const FOLDER_OF_TYPE: Record<ItemType, (typeof CONTENT_FOLDERS)[number]> = {
   publication: 'publications',
   talk: 'talks-and-awards',
   award: 'talks-and-awards',
+  post: 'blog',
 };
 const TYPES_OF_FOLDER: Record<(typeof CONTENT_FOLDERS)[number], ItemType[]> = {
   projects: ['project', 'igem'],
   publications: ['publication'],
   'talks-and-awards': ['talk', 'award'],
+  blog: ['post'],
 };
 
 /** The three pages, by file name in my-site/pages (without .md). */
@@ -334,7 +336,7 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
     if (/\.md$/i.test(name) && (PAGE_NAMES as readonly string[]).includes(stem)) continue;
     const guess = closest(stem, PAGE_NAMES);
     new MessageList(messages, `pages/${name}`).warning(
-      `the pages folder holds exactly three pages (${PAGE_NAMES.map((n) => `${n}.md`).join(', ')}), so this file is not on the site.${guess ? ` Did you mean "${guess}.md"?` : ''} A project, publication, talk or award goes into its own folder instead.`,
+      `the pages folder holds exactly three pages (${PAGE_NAMES.map((n) => `${n}.md`).join(', ')}), so this file is not on the site.${guess ? ` Did you mean "${guess}.md"?` : ''} A project, publication, talk, award or blog post goes into its own folder instead.`,
     );
   }
 
@@ -500,6 +502,7 @@ export async function loadSite(dirPath: string, options: LoadOptions = {}): Prom
     publications: counts.publications > 0,
     igem: counts.igem > 0,
     'talks-and-awards': counts['talks-and-awards'] > 0,
+    blog: counts.blog > 0,
     about: pages.about.html !== '',
     contact: pages.contact.html !== '' || settings.links.length > 0,
   };
